@@ -513,6 +513,81 @@ ccl_device KernelDeepResult deep_volume_object(
 
 #endif
 
+/* Curves are ordinary surface events (as in MoonRay, geom Curves.h:37-38), never
+ * media boundaries, and the all-hit boundary batches below skip them. Follow the
+ * native closest-hit transparent chain (the hits and self-skips of the
+ * surface-only capture and of beauty's transparent continuation) from the near
+ * clip to the first opaque surface or the far clip, and record only its curve
+ * hits. An opaque curve becomes the far clip for media and later surfaces; an
+ * opaque triangle is left to the boundary traversal, which records it. */
+ccl_device KernelDeepResult deep_volume_curves(KernelGlobals kg,
+                                               IntegratorState state,
+                                               Ray ray,
+                                               ccl_private double &clip_end,
+                                               ccl_global KernelDeepEvent *events,
+                                               ccl_global KernelDeepDensity *density,
+                                               const int stride,
+                                               const int capacity,
+                                               int count,
+                                               ccl_private KernelDeepWriteState *write)
+{
+  for (int step = 0; step < 16384; ++step) {
+    Intersection isect;
+    isect.object = OBJECT_NONE;
+    isect.prim = PRIM_NONE;
+    if (!scene_intersect(kg, &ray, PATH_RAY_VISIBILITY_CAMERA, &isect))
+      return {DEEP_COMPLETE, unsigned(count), DEEP_ERROR_NONE};
+    if (!deep_surface_primitive(isect.type))
+      return {DEEP_FAILED, 0, DEEP_ERROR_PRIMITIVE};
+    const bool curve = deep_curve_primitive(isect.type);
+    ShaderDataTinyStorage storage{};
+    ShaderData &sd = *AS_SHADER_DATA(&storage);
+    shader_setup_from_ray(kg, &sd, &ray, &isect);
+    float transparency = 1.0f;
+    if (!(sd.shader_flag & SD_HAS_ONLY_VOLUME)) {
+      surface_shader_eval<KERNEL_FEATURE_NODE_MASK_SURFACE & ~KERNEL_FEATURE_NODE_RAYTRACE, false>(
+          kg,
+          state,
+          &sd,
+          nullptr,
+          INTEGRATOR_STATE(state, path, visibility),
+          INTEGRATOR_STATE(state, path, flag));
+      if (sd.runtime_flag & SR_CACHE_MISS)
+        return {DEEP_FAILED, 0, DEEP_ERROR_CACHE_MISS};
+      const float3 t = spectrum_to_rgb(surface_shader_transparency(&sd));
+      if (!isfinite(t.x) || t.x < 0 || t.x > 1 || t.x != t.y || t.x != t.z)
+        return {DEEP_FAILED, 0, DEEP_ERROR_EXTINCTION};
+      transparency = t.x;
+    }
+    if (curve && transparency < 1) {
+      const KernelDeepError reserved = deep_event_reserve(
+          events, density, stride, capacity, &count, write);
+      if (reserved != DEEP_ERROR_NONE)
+        return {DEEP_FAILED, 0, reserved};
+      const float z = deep_camera_depth(
+          kernel_data.cam, kernel_data_array(camera_motion), ray.time, ray.P + isect.t * ray.D);
+      if (!isfinite(z) || z <= 0)
+        return {DEEP_FAILED, 0, DEEP_ERROR_DEPTH};
+      deep_write_event(events, density, count * stride,
+          {deep_event_pack(DEEP_SURFACE, isect.object), z, z, 1 - transparency,
+           (sd.runtime_flag & SR_BACKFACING) ? -1.0f : 1.0f}, nullptr, write);
+      ++count;
+    }
+    if (transparency == 0) {
+      if (curve && double(isect.t) < clip_end)
+        clip_end = double(isect.t);
+      return {DEEP_COMPLETE, unsigned(count), DEEP_ERROR_NONE};
+    }
+    const float next = intersection_t_offset(isect.t);
+    if (!(next > ray.tmin))
+      return {DEEP_FAILED, 0, DEEP_ERROR_PROGRESS};
+    ray.tmin = next;
+    ray.self.object = isect.object;
+    ray.self.prim = isect.prim;
+  }
+  return {DEEP_FAILED, 0, DEEP_ERROR_CAPACITY};
+}
+
 /* Independent visibility chain for the restricted homogeneous CPU/CUDA contract.
  * Trace past the far clip to find exits of media containing the near clip.
  * Only in-clip intervals/surfaces are recorded. No beauty state or RNG mutation.
@@ -538,10 +613,18 @@ ccl_device KernelDeepResult deep_volume(KernelGlobals kg,
   integrator_state_read_ray(state, &ray);
   const float clip_start = ray.tmin;
   double clip_end = double(ray.tmax);
-  ray.tmax = FLT_MAX;
   ray.self.object = ray.self.light_object = OBJECT_NONE;
   ray.self.prim = ray.self.light_prim = PRIM_NONE;
   int object_count = 0, count = 0;
+  if (kernel_data.bvh.have_curves) {
+    /* Before media: an opaque curve clips their intervals. */
+    const KernelDeepResult curves = deep_volume_curves(
+        kg, state, ray, clip_end, events, density, stride, capacity, count, write);
+    if (curves.status != DEEP_COMPLETE)
+      return curves;
+    count = int(curves.count);
+  }
+  ray.tmax = FLT_MAX;
   Intersection previous;
   bool previous_back = false, has_previous = false;
   /* Collect a bounded nearest batch before advancing the ray. Closest-hit-only
@@ -636,6 +719,10 @@ ccl_device KernelDeepResult deep_volume(KernelGlobals kg,
       const Intersection hit = boundaries[boundary];
       if (eps_ray > 0 && double(hit.t) > clip_end)
         return {DEEP_COMPLETE, unsigned(count), DEEP_ERROR_NONE};
+      /* Curves were recorded by deep_volume_curves; they bound no medium. */
+      boundary_back[boundary] = false;
+      if (deep_curve_primitive(hit.type))
+        continue;
       /* Static or motion (deforming) triangles. Shading and surface depth use
        * the ray time; a medium's boundary must be static object-space geometry
        * (deep_volume_object reads its static vertices), so a deforming volume

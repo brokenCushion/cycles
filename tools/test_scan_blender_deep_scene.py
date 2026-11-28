@@ -224,15 +224,13 @@ def main():
         if base in {'camera_handedness_flip','camera_shear','camera_fov'}:
             assert not r['render_pass'] and r['scanner_block'],r
     print('SCANNER_CAMERA_MOTION_PASS',flush=True)
-    # Hair motion (M-b): moving/deforming Ribbon hair and camera motion over hair render; THICK and
-    # Deep Volume stay rejected with motion blur. Indirect-only variants hide the hair.
+    # Hair motion: moving/deforming hair of every shape and camera motion over hair render, also
+    # with Deep Volume on. Indirect-only variants hide the hair.
     for r in results:
         base,variant=r['case'].rsplit('-',1)
         if variant!='visible':continue
-        if base in {'hair_motion','hair_camera_motion'}:
+        if base in {'hair_motion','hair_camera_motion','hair_motion_thick','hair_motion_volume'}:
             assert r['render_pass'] and not r['scanner_block'],r
-        if base in {'hair_motion_thick','hair_motion_volume'}:
-            assert not r['render_pass'] and r['scanner_block'],r
     print('SCANNER_HAIR_MOTION_PASS',flush=True)
     # Volume motion (M-c): transform motion (scale included) renders; deforming boundaries and DOF reject.
     for r in results:

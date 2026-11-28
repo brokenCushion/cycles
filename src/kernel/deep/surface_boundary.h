@@ -49,4 +49,20 @@ ccl_device_inline bool deep_same_surface_boundary(KernelGlobals kg,
   return true;
 }
 
+/* Any Cycles curve shape (Ribbon, round Catmull-Rom, round linear), static or
+ * moving. Packed segment bits above PRIMITIVE_ALL are ignored. */
+ccl_device_inline bool deep_curve_primitive(const int type)
+{
+  const int base = type & PRIMITIVE_ALL & ~PRIMITIVE_MOTION;
+  return base == PRIMITIVE_CURVE_RIBBON || base == PRIMITIVE_CURVE_THICK ||
+         base == PRIMITIVE_CURVE_THICK_LINEAR;
+}
+
+/* Deep surface events: static or motion triangles and all curve shapes. Curves
+ * are ordinary surface hits, as in MoonRay (geom Curves.h). */
+ccl_device_inline bool deep_surface_primitive(const int type)
+{
+  return (type & ~PRIMITIVE_MOTION) == PRIMITIVE_TRIANGLE || deep_curve_primitive(type);
+}
+
 CCL_NAMESPACE_END

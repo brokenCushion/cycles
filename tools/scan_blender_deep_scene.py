@@ -503,9 +503,9 @@ def scan(scene, layer_name=None, frame=None, device=None):
                 if obj.type=='LIGHT': continue
                 if obj.type=='POINTCLOUD': add('BLOCK','geometry','point clouds are unsupported by deep capture',**fields)
                 if obj.type=='CURVES' or any(ps.settings.type=='HAIR' for ps in obj.particle_systems):
-                    if volume: add('BLOCK','hair_volume','hair requires Deep Volume off for this layer (View Layer > Deep > Volume: Off)',**fields)
                     if entry['effective_z_tolerance']!=0: add('BLOCK','hair_tolerance','hair requires Surface Depth Tolerance 0 for this layer',**fields)
-                    if scene.cycles_curves.shape!='RIBBONS': add('BLOCK','hair_shape','deep hair requires Ribbon shape; THICK and THICK_LINEAR are unsupported',**fields)
+                    # Every curve shape (Ribbon, 3D, linear 3D) is an ordinary surface hit, also with Deep Volume on.
+                    if volume_material(obj,layer): add('BLOCK','hair_volume_material','hair materials must not have a Volume output for deep capture',**fields)
                     if scene.cycles.shading_system: add('BLOCK','hair_osl','OSL on hair is unsupported by deep capture',**fields)
                 if obj.modifiers and obj.modifiers[-1].type=='SUBSURF' and obj.modifiers[-1].show_render and obj.modifiers[-1].use_adaptive_subdivision: add('BLOCK','subdivision','subdivision is unsupported',**fields)
                 if obj.is_shadow_catcher or parent.is_shadow_catcher or getattr(obj.cycles,'is_caustics_caster',False) or getattr(obj.cycles,'is_caustics_receiver',False): add('BLOCK','object_flags','shadow catcher and caustics are unsupported',**fields)

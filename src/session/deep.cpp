@@ -773,17 +773,20 @@ void validate_deep_scene(Scene *scene, SessionParams &params)
     require_deep(geometry->geometry_type != Geometry::POINTCLOUD,
                  "point clouds are unsupported by deep capture");
     if (geometry->geometry_type == Geometry::HAIR) {
-      require_deep(!volume,
-                   "hair requires Deep Volume off for this layer (View Layer > Deep > Volume: Off)");
+      /* Every curve shape (Ribbon, round Catmull-Rom, round linear) is an ordinary
+       * surface hit of the native closest-hit chain, as in MoonRay (geom
+       * Curves.h:37-38). With Deep Volume on, curves are recorded by a separate
+       * closest-hit chain and never bound a medium (deep_volume_curves). */
       require_deep(params.deep.z_tolerance == 0,
                    "hair requires Surface Depth Tolerance 0 for this layer");
-      require_deep(static_cast<Hair *>(geometry)->curve_shape == CURVE_RIBBON,
-                   "deep hair requires Ribbon shape; THICK and THICK_LINEAR are unsupported");
-      /* Moving and deforming Ribbon hair: intersection (motion curve keys),
-       * curve shader setup and depth use the ray time, as for motion triangles.
+      /* Moving and deforming hair: intersection (motion curve keys), curve
+       * shader setup and depth use the ray time, as for motion triangles.
        * Camera motion is validated separately; object motion uses the surface rule. */
       require_deep(scene->params.shadingsystem == SHADINGSYSTEM_SVM,
                    "OSL on hair is unsupported by deep capture");
+      for (Node *node : geometry->get_used_shaders())
+        require_deep(!static_cast<Shader *>(node)->graph->output()->input("Volume")->link,
+                     "hair materials must not have a Volume output for deep capture");
     }
     else {
       /* Deforming meshes: intersection, shading and depth use the ray time

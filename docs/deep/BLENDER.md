@@ -20,8 +20,9 @@ Blender preferences.
 2. For each deep layer, enable **View Layer > Passes > Deep > Deep Alpha**.
 3. With more than one deep layer, set **Output > Output > Deep > Path Override**
    to something containing `{view_layer}`, e.g. `//render/v001/{blend_name}_{view_layer}_####`.
-4. Layers with hair: set that layer's **Volume** to Off and **Surface Depth
-   Tolerance** to Custom 0; 64 events is enough for typical grooms.
+4. Layers with hair: set that layer's **Surface Depth Tolerance** to Custom 0.
+   Every curve shape works, and hair may share a layer with smoke (Volume On);
+   64 events is enough for typical grooms.
 5. Procedural (non-VDB) smoke needs a positive **Volume Step**. Start at `0.05`.
    Each ray through smoke needs about 2 x (distance inside the volume / step)
    events, so a smaller step needs more events. On the layer that sees the smoke,

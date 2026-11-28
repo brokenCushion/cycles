@@ -348,7 +348,7 @@ def camera_motion_findings(scene, camera, layer, depsgraph):
     return findings
 
 
-VOLUME_DEFORM_REASON = ('deforming volume boundaries are taken at each ray's shutter time; every motion '
+VOLUME_DEFORM_REASON = ("deforming volume boundaries are taken at each ray's shutter time; every motion "
                         'step must stay a valid closed boundary (render-time check)')
 VOLUME_VELOCITY_REASON = ('velocity-grid motion blur on deep volumes requires numeric --deep-error greater '
                           'than 2e-6 (Deep Error other than strict); advected grids are shader-evaluated')

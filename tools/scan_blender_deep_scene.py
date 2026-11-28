@@ -348,10 +348,10 @@ def camera_motion_findings(scene, camera, layer, depsgraph):
     return findings
 
 
-VOLUME_DEFORM_REASON = ('deep volume meshes must not deform during the shutter; object transform motion '
-                        'is supported, deforming volume boundaries are not')
-VOLUME_VELOCITY_REASON = ("deep volumes do not support velocity-grid motion blur: set the volume's "
-                          'Velocity Scale to 0 or remove its velocity grid')
+VOLUME_DEFORM_REASON = ('deforming volume boundaries are taken at each ray's shutter time; every motion '
+                        'step must stay a valid closed boundary (render-time check)')
+VOLUME_VELOCITY_REASON = ('velocity-grid motion blur on deep volumes requires numeric --deep-error greater '
+                          'than 2e-6 (Deep Error other than strict); advected grids are shader-evaluated')
 
 
 def volume_material(obj, layer):
@@ -365,10 +365,11 @@ def volume_material(obj, layer):
 
 def volume_motion_findings(scene, obj, depsgraph, layer):
     """Mirror validate_deep_scene() for volumes under motion blur (M-c).
-    Grid objects: a velocity grid with nonzero Velocity Scale is rejected (Blender loads velocity
-    grids whenever motion blur needs them). Mesh boundaries with a volume material: Blender sync
+    Grid objects: a velocity grid with nonzero Velocity Scale is shader-evaluated with beauty's
+    advection and needs numeric Deep Error. Mesh boundaries with a volume material: Blender sync
     keeps the motion position attribute only when vertices differ at a shutter step
-    (sync_mesh_motion), and preflight rejects that. Sample the evaluated mesh at sync times."""
+    (sync_mesh_motion); deep then takes the boundary at each ray's time and preflight checks every
+    step. Sample the evaluated mesh at sync times and warn."""
     findings = []
     if obj.type == 'VOLUME':
         data = obj.evaluated_get(depsgraph).data
@@ -381,12 +382,13 @@ def volume_motion_findings(scene, obj, depsgraph, layer):
             velocity = {'velocity', 'velocity_x', 'velocity_y', 'velocity_z', data.velocity_grid}
             if names is None:
                 findings.append(('WARN', 'volume_velocity', 'velocity grids could not be listed; ' + VOLUME_VELOCITY_REASON))
-            elif names & velocity:
+            elif names & velocity and scene.cycles.deep_error == 0:
                 findings.append(('BLOCK', 'volume_velocity', VOLUME_VELOCITY_REASON))
         return findings
     if any(m.type == 'FLUID' and m.fluid_type == 'DOMAIN' for m in obj.modifiers):
         # Synced as a Cycles grid volume; its velocity grid depends on the bake cache.
-        findings.append(('WARN', 'volume_velocity', 'fluid domain velocity grids require render-time confirmation; ' + VOLUME_VELOCITY_REASON))
+        if scene.cycles.deep_error == 0:
+            findings.append(('WARN', 'volume_velocity', 'fluid domain velocity grids require render-time confirmation; ' + VOLUME_VELOCITY_REASON))
         return findings
     if obj.type != 'MESH' or not volume_material(obj, layer):
         return findings
@@ -409,7 +411,7 @@ def volume_motion_findings(scene, obj, depsgraph, layer):
     finally:
         scene.frame_set(frame, subframe=subframe)
     if any(m != meshes[0] for m in meshes):
-        findings.append(('BLOCK', 'volume_deform', VOLUME_DEFORM_REASON))
+        findings.append(('WARN', 'volume_deform', VOLUME_DEFORM_REASON))
     return findings
 
 
@@ -514,8 +516,8 @@ def scan(scene, layer_name=None, frame=None, device=None):
                     if scene.cycles.shading_system: add('BLOCK','hair_osl','OSL on hair is unsupported by deep capture',**fields)
                 if obj.modifiers and obj.modifiers[-1].type=='SUBSURF' and obj.modifiers[-1].show_render and obj.modifiers[-1].use_adaptive_subdivision: add('BLOCK','subdivision','subdivision is unsupported',**fields)
                 if obj.is_shadow_catcher or parent.is_shadow_catcher or getattr(obj.cycles,'is_caustics_caster',False) or getattr(obj.cycles,'is_caustics_receiver',False): add('BLOCK','object_flags','shadow catcher and caustics are unsupported',**fields)
-                # Deforming surface meshes, moving/deforming Ribbon hair, scaled object motion and volume
-                # transform motion are captured at each ray's shutter time (M-a/M-b/M-c).
+                # Deforming surface meshes, moving/deforming hair, scaled object motion, volume transform
+                # motion and deforming volume boundaries are captured at each ray's shutter time.
                 if scene.render.use_motion_blur and getattr(obj.cycles,'use_motion_blur',True):
                     if instance.matrix_world.to_3x3().determinant()<=0 and (obj.animation_data or parent.animation_data or obj.parent):
                         add('WARN','transform_motion','reflected or degenerate transforms that move during the shutter are rejected by deep motion',**fields)

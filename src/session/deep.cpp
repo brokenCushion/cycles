@@ -271,11 +271,27 @@ static bool deep_shader_has_holdout(Shader *shader)
   return false;
 }
 
+/* Materials of grid volumes with velocity-grid motion blur in the scene being
+ * validated. Beauty advects their density to each sample's time
+ * (volume_shader_motion_blur); the native grid reader does not, so deep
+ * evaluates these materials with the same advection (deep_volume_sigma). */
+static std::set<const Shader *> deep_velocity_shaders;
+
+static bool deep_volume_has_velocity(const Geometry *geometry)
+{
+  for (const AttributeStandard standard : {ATTR_STD_VOLUME_VELOCITY, ATTR_STD_VOLUME_VELOCITY_X,
+                                           ATTR_STD_VOLUME_VELOCITY_Y, ATTR_STD_VOLUME_VELOCITY_Z})
+    if (geometry->attributes.find(standard) != nullptr)
+      return true;
+  return false;
+}
+
 static bool shader_evaluated_volume(const Scene *scene, const DeepSettings &settings,
                                      const Shader *shader)
 {
   return settings.volume && shader->graph->output()->input("Volume")->link &&
-         (scene->params.shadingsystem == SHADINGSYSTEM_OSL || settings.volume_shader_eval);
+         (scene->params.shadingsystem == SHADINGSYSTEM_OSL || settings.volume_shader_eval ||
+          deep_velocity_shaders.count(shader));
 }
 
 static void validate_volume_evaluation(Scene *scene, Shader *shader)
@@ -577,6 +593,13 @@ void validate_deep_scene(Scene *scene, SessionParams &params)
                "--deep-volume-shader-eval requires --deep-volume");
   for (Geometry *geometry : scene->geometry)
     params.deep.volume_grid |= volume && geometry->geometry_type == Geometry::VOLUME;
+  deep_velocity_shaders.clear();
+  if (volume && scene->integrator->get_motion_blur())
+    for (Geometry *geometry : scene->geometry)
+      if (geometry->geometry_type == Geometry::VOLUME && deep_volume_has_velocity(geometry) &&
+          static_cast<Volume *>(geometry)->get_velocity_scale() != 0.0f)
+        for (Node *node : geometry->get_used_shaders())
+          deep_velocity_shaders.insert(static_cast<Shader *>(node));
   for (Geometry *geometry : scene->geometry)
     for (Node *node : geometry->get_used_shaders())
       params.deep.volume_shader_evaluation |= shader_evaluated_volume(
@@ -590,6 +613,9 @@ void validate_deep_scene(Scene *scene, SessionParams &params)
 #ifndef WITH_NANOVDB
   require_deep(!params.deep.volume_shader_evaluation, "shader-evaluated volumes require NanoVDB capture buffers");
 #endif
+  require_deep(deep_velocity_shaders.empty() || params.deep.error > 2e-6f,
+               "velocity-grid motion blur on deep volumes requires numeric --deep-error greater "
+               "than 2e-6 (Deep Error other than strict); advected grids are shader-evaluated");
   require_deep(!params.deep.volume_shader_evaluation || params.deep.error > 2e-6f,
                "shader-evaluated volumes require numeric --deep-error greater than 2e-6; strict reproduces legacy analytic output");
   require_deep(params.deep.max_events >= 1 &&
@@ -771,15 +797,11 @@ void validate_deep_scene(Scene *scene, SessionParams &params)
       continue;
     if (volume && geometry->geometry_type == Geometry::VOLUME) {
       /* Blender never deforms a grid's boundary (object transform motion only).
-       * Velocity-grid motion advects density during the shutter; deep does not. */
-      bool velocity = false;
-      for (const AttributeStandard standard : {ATTR_STD_VOLUME_VELOCITY, ATTR_STD_VOLUME_VELOCITY_X,
-                                          ATTR_STD_VOLUME_VELOCITY_Y, ATTR_STD_VOLUME_VELOCITY_Z})
-        velocity |= geometry->attributes.find(standard) != nullptr;
-      require_deep(!scene->integrator->get_motion_blur() || !velocity ||
-                       static_cast<Volume *>(geometry)->get_velocity_scale() == 0.0f,
-                   "deep volumes do not support velocity-grid motion blur: set the volume's "
-                   "Velocity Scale to 0 or remove its velocity grid");
+       * Velocity-grid motion blur advects density at each sample's time; its
+       * materials are shader-evaluated with beauty's advection (see
+       * deep_velocity_shaders), inside the velocity-padded boundary mesh. As in
+       * MoonRay, deep takes the motion-blurred marcher's segments
+       * (VdbVolume.cc:389 velocity grid). */
       require_deep(!geometry->has_motion_blur() && geometry->get_used_shaders().size() == 1,
                    "native deep grids require static geometry with one material");
       auto *shader = static_cast<Shader *>(geometry->get_used_shaders()[0]);
@@ -826,11 +848,10 @@ void validate_deep_scene(Scene *scene, SessionParams &params)
         has_volume |= static_cast<Shader *>(shader)->graph->output()->input("Volume")->link !=
                       nullptr;
       if (has_volume) {
-        /* deep_volume_object reads the boundary's static object-space vertices;
-         * object transform motion is supported, deformation is not. */
-        require_deep(!geometry->has_motion_blur(),
-                     "deep volume meshes must not deform during the shutter; object transform motion "
-                     "is supported, deforming volume boundaries are not");
+        /* deep_volume_object takes a deforming boundary at each ray's shutter
+         * time from the motion vertex steps that native motion-triangle
+         * intersection uses. Topology is shared by every step; each step's
+         * vertices are checked below like the static ones. */
         const Mesh *mesh = static_cast<Mesh *>(geometry);
         require_deep(geometry->get_used_shaders().size() == 1 && mesh->num_triangles() >= 1,
                      "deep volume mesh must have one material and a triangle boundary");
@@ -860,6 +881,31 @@ void validate_deep_scene(Scene *scene, SessionParams &params)
                           mesh->get_triangles().data(), mesh->num_triangles(),
                           &vertices[0].x, sizeof(vertices[0]) / sizeof(float)))
           intersecting_volume_meshes.insert(geometry);
+        const Attribute *motion = mesh->attributes.find(ATTR_STD_POSITION);
+        if (motion && motion->has_motion() && scene->integrator->get_motion_blur()) {
+          for (int step = 1; step < motion->num_motion_steps(); ++step) {
+            const packed_float3 *packed = motion->data<packed_float3>(step);
+            vector<float3> p(mesh->num_verts());
+            for (size_t i = 0; i < p.size(); ++i)
+              p[i] = make_float3(packed[i].x, packed[i].y, packed[i].z);
+            double step_volume = 0;
+            for (size_t i = 0; i < mesh->num_triangles(); ++i) {
+              const auto tri = mesh->get_triangle(i);
+              const float3 a = p[tri.v[0]], b = p[tri.v[1]], c = p[tri.v[2]];
+              step_volume += double(dot(a, cross(b, c)));
+              require_deep(isfinite_safe(a) && isfinite_safe(b) && isfinite_safe(c) &&
+                               len(cross(b - a, c - a)) > 0,
+                           "invalid deforming volume triangle during the shutter");
+            }
+            require_deep(std::isfinite(step_volume) && (!closed || step_volume > 0),
+                         "closed deforming deep volume mesh must enclose positive volume at every "
+                         "motion step");
+            if (closed && deep::mesh_has_proper_self_intersection(
+                              mesh->get_triangles().data(), mesh->num_triangles(), &p[0].x,
+                              sizeof(p[0]) / sizeof(float)))
+              intersecting_volume_meshes.insert(geometry);
+          }
+        }
         if (!closed) {
           /* Diagnostics only. Split vertices are welded by exact position so
            * that only real holes are reported. */

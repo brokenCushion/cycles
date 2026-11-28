@@ -65,10 +65,9 @@ nothing partial is written):
 | Volume with zero clip start | `deep volumes require a positive camera near clip` |
 | Camera that scales, shears or mirrors during the shutter (e.g. a camera under an animated non-uniformly scaled parent) | `deep motion requires finite rigid camera transforms without scale, shear or a handedness change during the shutter` |
 | Mesh, hair or volume object mirrored (negative scale) or collapsed during the shutter (the scanner only warns) | `deep object motion requires finite non-degenerate transforms without reflection` |
-| Volume mesh deforming during the shutter (animated shape keys or modifiers) | `deep volume meshes must not deform during the shutter; …` |
-| VDB velocity-grid motion blur (Velocity Scale ≠ 0) | `deep volumes do not support velocity-grid motion blur: set the volume's Velocity Scale to 0 or remove its velocity grid` |
-| Hair and smoke/volume in the same layer | `hair requires Deep Volume off for this layer` (split into separate view layers) |
-| Thick or Thick Linear hair shape | `deep hair requires Ribbon shape; THICK and THICK_LINEAR are unsupported` |
+| Deforming volume mesh that collapses or turns inside out at a motion step | `closed deforming deep volume mesh must enclose positive volume at every motion step` / `invalid deforming volume triangle during the shutter` |
+| VDB velocity-grid motion blur with strict Deep Error | `velocity-grid motion blur on deep volumes requires numeric --deep-error greater than 2e-6 …` (set Deep Error to a number) |
+| Hair material with a Volume output | `hair materials must not have a Volume output for deep capture` |
 | OSL on hair; Hair Info node | `OSL on hair is unsupported by deep capture`; `Hair Info is unsupported by deep capture` |
 | Render-time (adaptive) subdivision | `subdivision is unsupported` (a normal Subdivision modifier is fine) |
 | Point clouds | `point clouds are unsupported by deep capture` |
@@ -85,11 +84,12 @@ Motion blur on meshes is supported: animated cameras, object transforms
 camera ray records depth at its own shutter time, so the deep image integrates
 the shutter like the beauty. Blender's camera matrix is mirrored for Cycles
 (Z flip); deep accepts that and only requires that the camera stays rigid and
-keeps the same handedness for the whole shutter. Ribbon hair moves too
-(transforms, deforming particle and Curves hair); the Ribbon, Deep Volume off
-and depth tolerance 0 rules above still apply. Deep Volume layers support
-moving cameras and moving, scaled or sheared volumes (milestone M-c); deforming
-volume meshes and VDB velocity blur are rejected. A pixel that needs more volume
+keeps the same handedness for the whole shutter. Hair of every shape moves too
+(transforms, deforming particle and Curves hair); depth tolerance 0 still
+applies. Deep Volume layers support moving cameras, moving, scaled or sheared
+volumes, deforming volume meshes (taken at each camera ray's shutter time, as
+the beauty intersects them) and VDB velocity blur (the density is advected to
+each sample's time exactly as in the beauty; needs a numeric Deep Error). A pixel that needs more volume
 intervals than the reconstruction budget (fast-moving or thick media in strict
 deep) does not stop the render: as MoonRay does, neighbouring intervals with the
 most similar density are merged until it fits, and the log warns how many pixels
@@ -100,8 +100,8 @@ surfaces keep about one deep sample per camera sample, so files grow (161 MB at
 [Shrinking motion-blurred deep EXRs](#shrinking-motion-blurred-deep-exrs). The
 scanner evaluates the camera at the same shutter times and reports
 `camera_motion` and `camera_fov` exactly as preflight does, samples volume meshes
-at the shutter times (`volume_deform`) and checks velocity grids
-(`volume_velocity`). The
+at the shutter times (`volume_deform`, a warning) and checks velocity grids
+(`volume_velocity`, blocked only with strict Deep Error). The
 full matrix is in [SUPPORT.md](SUPPORT.md).
 
 ### Shrinking motion-blurred deep EXRs

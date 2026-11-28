@@ -236,12 +236,13 @@ def main():
         if base in {'hair_motion','hair_camera_motion','hair_motion_thick','hair_motion_volume'}:
             assert r['render_pass'] and not r['scanner_block'],r
     print('SCANNER_HAIR_MOTION_PASS',flush=True)
-    # Volume motion (M-c): transform motion (scale included) renders; deforming boundaries and DOF reject.
+    # Volume motion and cameras: transform motion (scale included), deforming boundaries, DOF,
+    # orthographic, panoramic and stereo cameras render with Deep Volume.
     for r in results:
         base,variant=r['case'].rsplit('-',1)
         if variant!='visible':continue
-        if base=='volume_object_motion':assert r['render_pass'] and not r['scanner_block'],r
-        if base in {'volume_deform_motion','volume_dof'}:assert not r['render_pass'] and r['scanner_block'],r
+        if base in {'volume_object_motion','volume_deform_motion','volume_dof','volume_ortho','volume_panoramic','volume_stereo','panoramic','multiview'}:
+            assert r['render_pass'] and not r['scanner_block'],r
     print('SCANNER_VOLUME_MOTION_PASS',flush=True)
     s,obj,mat,bsdf,out=fixture()
     s.cycles.device='GPU'

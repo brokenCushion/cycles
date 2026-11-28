@@ -286,10 +286,16 @@ ccl_device_inline void deep_volume_candidate(
     KernelGlobals kg, const int object, const int prim,
     const double origin[3], const double direction[3], const double cursor,
     const int cursor_prim, double &nearest, double &near_u, double &near_v,
-    int &near_prim, bool &back)
+    int &near_prim, bool &back, const float time)
 {
   float3 vertices[3];
-  triangle_vertices(kg, object, prim, vertices);
+  /* A deforming boundary is taken at this ray's shutter time, from the same
+   * motion vertex steps as native motion-triangle intersection and shading. */
+  if ((kernel_data_fetch(object_flag, object) & SD_OBJECT_HAS_VERTEX_MOTION) &&
+      kernel_data.cam.shuttertime != -1.0f)
+    motion_triangle_vertices(kg, object, prim, time, vertices);
+  else
+    triangle_vertices(kg, object, prim, vertices);
   const double points[3][3] = {{double(vertices[0].x), double(vertices[0].y), double(vertices[0].z)},
                                {double(vertices[1].x), double(vertices[1].y), double(vertices[1].z)},
                                {double(vertices[2].x), double(vertices[2].y), double(vertices[2].z)}};
@@ -309,7 +315,7 @@ ccl_device_inline void deep_volume_candidate(
 ccl_device_inline bool deep_volume_nearest_bvh(
     KernelGlobals kg, const int object, const double origin[3], const double direction[3],
     const double cursor, const int cursor_prim, double &nearest, double &near_u,
-    double &near_v, int &near_prim, bool &back)
+    double &near_v, int &near_prim, bool &back, const float time)
 {
   int stack[BVH_STACK_SIZE];
   int pending = 0, node = kernel_data_fetch(object_node, object);
@@ -342,13 +348,15 @@ ccl_device_inline bool deep_volume_nearest_bvh(
     else {
       const float4 leaf = kernel_data_fetch(bvh_leaf_nodes, -node - 1);
       const int first = __float_as_int(leaf.x), end = __float_as_int(leaf.y);
-      if (first >= 0 && (__float_as_uint(leaf.w) & PRIMITIVE_ALL) == PRIMITIVE_TRIANGLE) {
+      /* BVH2 node bounds enclose every motion step of motion triangles. */
+      if (first >= 0 &&
+          (__float_as_uint(leaf.w) & PRIMITIVE_ALL & ~PRIMITIVE_MOTION) == PRIMITIVE_TRIANGLE) {
         for (int i = first; i < end; ++i) {
           if (!instance && kernel_data_fetch(prim_object, i) != object)
             continue;
           deep_volume_candidate(kg, object, kernel_data_fetch(prim_index, i),
                                 origin, direction, cursor, cursor_prim,
-                                nearest, near_u, near_v, near_prim, back);
+                                nearest, near_u, near_v, near_prim, back, time);
         }
       }
       /* Other instance leaves cannot contain this object: its own root is used
@@ -392,7 +400,7 @@ ccl_device KernelDeepResult deep_volume_object(
   if (!(kernel_data_fetch(object_flag, object) & SD_OBJECT_TRANSFORM_APPLIED)) {
     /* The object's inverse at this ray's shutter time, as native shading and
      * BVH2 instance traversal compute it; static objects keep the stored inverse.
-     * Boundary vertices are object-space (preflight rejects deforming boundaries). */
+     * Boundary vertices are object-space, deforming ones at the ray time. */
     Transform tfm;
     object_fetch_transform_motion_test(kg, object, ray.time, &tfm);
     const float4 rows[3] = {tfm.x, tfm.y, tfm.z};
@@ -433,7 +441,7 @@ ccl_device KernelDeepResult deep_volume_object(
 #if defined(__KERNEL_CUDA__) && !defined(__KERNEL_OPTIX__)
     if (size > 32) {
       if (!deep_volume_nearest_bvh(kg, object, origin, direction, cursor, cursor_prim,
-                                   nearest, near_u, near_v, near_prim, back))
+                                   nearest, near_u, near_v, near_prim, back, ray.time))
         return {DEEP_FAILED, 0, DEEP_ERROR_CAPACITY};
     }
     else
@@ -444,7 +452,7 @@ ccl_device KernelDeepResult deep_volume_object(
        * preserves grazing double-precision crossings without FLOAT filtering. */
       for (int i = 0; i < size; ++i)
         deep_volume_candidate(kg, object, first + i, origin, direction, cursor, cursor_prim,
-                              nearest, near_u, near_v, near_prim, back);
+                              nearest, near_u, near_v, near_prim, back, ray.time);
     }
     if (near_prim < 0 || (!count_winding && nearest >= clip_end)) {
       if (count_winding) {
@@ -664,8 +672,6 @@ ccl_device KernelDeepResult deep_volume(KernelGlobals kg,
     if (initial_objects_count == DEEP_MAX_MEDIA)
       return {DEEP_FAILED, 0, DEEP_ERROR_MEDIA_CAPACITY};
     initial_objects[initial_objects_count++] = hit.object;
-    if (hit.type & PRIMITIVE_MOTION)
-      return {DEEP_FAILED, 0, DEEP_ERROR_PRIMITIVE};
     ShaderDataTinyStorage storage{};
     ShaderData &sd = *AS_SHADER_DATA(&storage);
     shader_setup_from_ray(kg, &sd, &initial_ray, &hit);
@@ -723,17 +729,13 @@ ccl_device KernelDeepResult deep_volume(KernelGlobals kg,
       boundary_back[boundary] = false;
       if (deep_curve_primitive(hit.type))
         continue;
-      /* Static or motion (deforming) triangles. Shading and surface depth use
-       * the ray time; a medium's boundary must be static object-space geometry
-       * (deep_volume_object reads its static vertices), so a deforming volume
-       * boundary fails here as well as in preflight. */
+      /* Static or motion (deforming) triangles. Shading, surface depth and a
+       * deforming medium's boundary (deep_volume_object) use the ray time. */
       if ((hit.type & ~PRIMITIVE_MOTION) != PRIMITIVE_TRIANGLE)
         return {DEEP_FAILED, 0, DEEP_ERROR_PRIMITIVE};
       ShaderDataTinyStorage storage{};
       ShaderData &sd = *AS_SHADER_DATA(&storage);
       shader_setup_from_ray(kg, &sd, &ray, &hit);
-      if ((hit.type & PRIMITIVE_MOTION) && (sd.shader_flag & SD_HAS_VOLUME))
-        return {DEEP_FAILED, 0, DEEP_ERROR_PRIMITIVE};
       const bool back = (sd.runtime_flag & SR_BACKFACING) != 0;
       boundary_back[boundary] = back;
       bool duplicate = has_previous &&

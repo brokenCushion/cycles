@@ -209,10 +209,15 @@ start = time.monotonic()
 start_ns = time.time_ns()
 if bpy.ops.render.render(write_still=True) != {'FINISHED'}:
     raise RuntimeError('Render did not finish')
+# Multi-view: Blender writes each view's beauty and deep image with the view suffix
+# (beauty_L.exr, scene_0001_L.deep.exr); validation names keep the suffix.
+views = [v.file_suffix for v in scene.render.views if v.use] if scene.render.use_multiview else ['']
 if args.deep and not args.capture_only and deep_destination != directory / 'scene.deep.exr':
     # Keep the validation artifact names stable while production paths remain frame-numbered.
-    deep_destination.rename(directory / 'scene.deep.exr')
-    Path(str(deep_destination) + '.samples.csv').rename(directory / 'scene.deep.exr.samples.csv')
+    for suffix in views:
+        source = deep_destination.with_name(deep_destination.name[:-len('.deep.exr')] + suffix + '.deep.exr')
+        source.rename(directory / f'scene{suffix}.deep.exr')
+        Path(str(source) + '.samples.csv').rename(directory / f'scene{suffix}.deep.exr.samples.csv')
 if args.save_render_passes:
     scene.render.image_settings.media_type = 'MULTI_LAYER_IMAGE'
     scene.render.image_settings.file_format = 'OPEN_EXR_MULTILAYER'
@@ -224,7 +229,8 @@ if args.save_render_passes:
     scene.render.image_settings.media_type = 'IMAGE'
     scene.render.image_settings.file_format = 'OPEN_EXR'
 report['seconds'] = time.monotonic()-start
-report['beauty_exists'] = (directory/'beauty.exr').is_file()
+report['views'] = views
+report['beauty_exists'] = all((directory/f'beauty{suffix}.exr').is_file() for suffix in views)
 if not report['beauty_exists']:
     raise RuntimeError('Blender did not write beauty.exr')
 if args.capture_only:
@@ -233,9 +239,10 @@ if args.capture_only:
     report['deep_published'] = False
     report['scope'] = 'Capture and beauty diagnostic; no deep alpha/publication qualification'
 elif args.deep:
-    deep = directory/'scene.deep.exr'
-    if not deep.is_file() or deep.stat().st_mtime_ns < start_ns:
-        raise RuntimeError('Blender did not publish a fresh deep EXR')
+    for suffix in views:
+        deep = directory/f'scene{suffix}.deep.exr'
+        if not deep.is_file() or deep.stat().st_mtime_ns < start_ns:
+            raise RuntimeError('Blender did not publish a fresh deep EXR')
     report['deep_bytes'] = deep.stat().st_size
 if hashlib.sha256(Path(bpy.data.filepath).read_bytes()).hexdigest() != source_hash:
     raise RuntimeError('Source blend changed during the render; revalidate asset identity')

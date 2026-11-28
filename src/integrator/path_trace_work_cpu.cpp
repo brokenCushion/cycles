@@ -188,7 +188,20 @@ void PathTraceWorkCPU::render_samples_full_pipeline(ThreadKernelGlobalsCPU *kern
     }
 
 #ifdef WITH_CYCLES_DEEP_OPAQUE
+    /* A camera sample with zero weight (outside a fisheye or mirror-ball image
+     * circle) has no ray: beauty counts it and writes nothing. Without a
+     * sample-count pass its sample index is the scheduled one. */
     if (deep::Capture *capture = deep_capture_;
+        capture && !has_bake && state->path.queued_kernel == 0) {
+      if (device_scene_->data.film.pass_sample_count != PASS_UNUSED)
+        capture->fail();
+      else if (sample_work_tile.start_sample < capture->samples()) {
+        KernelDeepEvent unused{};
+        capture->record_sample(work_tile.x, work_tile.y, uint32_t(sample_work_tile.start_sample),
+                               {DEEP_COMPLETE, 0, DEEP_ERROR_NONE}, &unused);
+      }
+    }
+    else if (deep::Capture *capture = deep_capture_;
         capture && state->path.sample < capture->samples()) {
       struct TraceContext {
         deep::Capture *capture;
@@ -249,7 +262,8 @@ void PathTraceWorkCPU::render_samples_full_pipeline(ThreadKernelGlobalsCPU *kern
           const double step = step_text ? std::stod(step_text) : 0;
           /* Camera depth row at this ray's shutter time, as the kernel oracle uses. */
           const float4 z = deep_camera_depth_row(kernel_globals->data.cam,
-                                                 kernel_globals->camera_motion.data, state->ray.time);
+                                                 kernel_globals->camera_motion.data, state->ray.time,
+                                                 state->ray.P, state->ray.D);
           const auto direction = state->ray.D;
           const double dz = double(z.x)*direction.x + double(z.y)*direction.y + double(z.z)*direction.z;
           const double requested = std::ceil((back-front)*double(len(direction))/(step*dz));

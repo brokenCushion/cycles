@@ -71,7 +71,7 @@ ccl_device KernelDeepResult deep_volume_native(KernelGlobals kg,
     }
   }
   const float4 camera_z = deep_camera_depth_row(
-      kernel_data.cam, kernel_data_array(camera_motion), ray->time);
+      kernel_data.cam, kernel_data_array(camera_motion), ray->time, ray->P, ray->D);
   const double depth_origin = double(camera_z.x) * double(ray->P.x) +
                               double(camera_z.y) * double(ray->P.y) +
                               double(camera_z.z) * double(ray->P.z) + double(camera_z.w);

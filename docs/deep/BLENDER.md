@@ -62,7 +62,7 @@ nothing partial is written):
 
 | Scene feature | Preflight message |
 | --- | --- |
-| Volume with depth of field or zero clip start | `deep volumes require a pinhole camera without depth of field and a positive near clip` |
+| Volume with zero clip start | `deep volumes require a positive camera near clip` |
 | Camera that scales, shears or mirrors during the shutter (e.g. a camera under an animated non-uniformly scaled parent) | `deep motion requires finite rigid camera transforms without scale, shear or a handedness change during the shutter` |
 | Mesh, hair or volume object mirrored (negative scale) or collapsed during the shutter (the scanner only warns) | `deep object motion requires finite non-degenerate transforms without reflection` |
 | Volume mesh deforming during the shutter (animated shape keys or modifiers) | `deep volume meshes must not deform during the shutter; …` |
@@ -72,7 +72,9 @@ nothing partial is written):
 | OSL on hair; Hair Info node | `OSL on hair is unsupported by deep capture`; `Hair Info is unsupported by deep capture` |
 | Render-time (adaptive) subdivision | `subdivision is unsupported` (a normal Subdivision modifier is fine) |
 | Point clouds | `point clouds are unsupported by deep capture` |
-| Fisheye, panorama, stereo, animated FOV | `requires mono perspective or surface orthographic camera without animated field of view` |
+| Animated FOV, OSL camera script | `requires a perspective, orthographic or panoramic camera without animated field of view or an OSL camera script` |
+| Fisheye or mirror ball camera with adaptive sampling | `fisheye and mirror ball cameras require adaptive sampling off for deep output` |
+| Fisheye or mirror ball image circle smaller than the frame, with volumes in the scene | `unsupported or incomplete camera capture state` (render stops; make the circle cover the frame or render the volumes on their own) |
 | Holdout-style shadow catchers, caustics | `holdout, shadow catcher and caustics are unsupported` |
 | Rolling shutter; non-flat shutter curve | `rolling shutter is unsupported`; `deep motion currently requires a uniform shutter curve` |
 | Multi-GPU, tiling, time limit, >4096 samples | `requires single CPU, CUDA or OptiX background rendering`; `requires 1..4096 maximum samples, full resolution, no time limit or tiling` |
@@ -321,7 +323,7 @@ DOF points are camera-depth projections, not exact lens-ray hit positions.
   Deep override. Blank overrides receive no automatic layer suffix (option A1).
   Each layer publishes independently; there is no multi-file transaction.
   Other layers render normally.
-  Mono rendering and no automatic tiling remain required.
+  No automatic tiling remains required; multi-view renders write one deep file per view.
   See the [multi-layer verification](BLENDER_DEEP_MULTILAYER_RESULTS.md).
 - Prefer **indirect-only** over holdout to separate objects into deep layers.
   Indirect-only objects contribute lighting but no camera-visible deep samples;
@@ -460,13 +462,28 @@ The event limit is never clamped: surface mode rejects more than 64 events. Use
 Events Per Sample > Custom > 64 for a surface layer when the scene uses 4096
 volume events. Error, samples, IDs and memory remain scene-level.
 
-For CPU, CUDA or OptiX static Ribbon hair, set Volume Off, tolerance Custom 0, and events Custom 64
-on the hair view layer. Use SVM and disable motion blur. Hair BSDF and Principled
-Hair (Chiang/Huang) are covered by the named fixtures, including scalar transparent
-mixes. IDs remain object-level; native continuation does not promise every segment
-or a closed hair interior. THICK/THICK_LINEAR, Hair Info, OSL on hair and point
-clouds remain unsupported.
+For CPU, CUDA or OptiX hair of any curve shape (Rounded Ribbons, 3D Curves,
+Linear 3D Curves), set tolerance Custom 0 on the hair view layer and use SVM.
+Hair BSDF and Principled Hair (Chiang/Huang) are covered by the named fixtures,
+including scalar transparent mixes. IDs remain object-level; native continuation
+does not promise every segment or a closed hair interior. Hair Info, OSL on hair
+and point clouds remain unsupported.
 
-Hair and volume capture cannot share one deep layer: put the hair layer in surface
-mode and leave separate volume layers on Volume On/Scene. The hair-layer event
-override must remain at or below the surface limit of 64; overflow fails explicitly.
+Hair and volumes can share one deep layer (Volume On). Strands are recorded as
+ordinary surface samples; an opaque strand ends the smoke behind it. The event
+limit follows the layer's mode, not the hair: 64 for surfaces and mesh volumes,
+up to 8192 when the layer captures VDB grids or shader-evaluated volumes.
+
+**Cameras.** Perspective, orthographic and panoramic cameras (equirectangular,
+fisheye, mirror ball, cubemap face, cylindrical), with or without depth of
+field, work for surfaces and volumes. Multi-view stereo writes one deep file per
+view next to each other, with the view suffix before `.deep.exr`
+(`shot_0001_L.deep.exr`, `shot_0001_R.deep.exr`). Deep depth for perspective and
+orthographic cameras is the camera-space Z distance, as before. For panoramic
+cameras it is the distance from the camera along each ray, which matches
+Blender's own Depth pass for panoramas and is what compositors expect there:
+the flat Z distance is zero or negative for anything 90 degrees or more off
+axis. (MoonRay writes flat Z for every camera.) With depth of field the
+distance is measured from the sampled lens point. Pixels outside a fisheye or
+mirror-ball image circle have no camera ray: the beauty shows them as opaque
+black, the deep image leaves them empty.

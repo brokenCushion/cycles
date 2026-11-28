@@ -80,7 +80,7 @@ ccl_device KernelDeepResult deep_volume_shader(
   if (!(valid && dt > 0 && required <= 16384))
     return {DEEP_FAILED, 0, DEEP_ERROR_GRID_STEPS};
   const float4 camera_z = deep_camera_depth_row(
-      kernel_data.cam, kernel_data_array(camera_motion), ray.time);
+      kernel_data.cam, kernel_data_array(camera_motion), ray.time, ray.P, ray.D);
   const double depth_origin = double(camera_z.x) * double(ray.P.x) +
                               double(camera_z.y) * double(ray.P.y) +
                               double(camera_z.z) * double(ray.P.z) + double(camera_z.w);
@@ -236,7 +236,7 @@ ccl_device KernelDeepResult deep_volume_interval(
       if (reserved != DEEP_ERROR_NONE)
         return {DEEP_FAILED, 0, reserved};
       const float4 camera_z = deep_camera_depth_row(
-          kernel_data.cam, kernel_data_array(camera_motion), ray.time);
+          kernel_data.cam, kernel_data_array(camera_motion), ray.time, ray.P, ray.D);
       const double depth_origin = double(camera_z.x) * double(ray.P.x) +
                                   double(camera_z.y) * double(ray.P.y) +
                                   double(camera_z.z) * double(ray.P.z) + double(camera_z.w);
@@ -366,7 +366,7 @@ ccl_device_inline bool deep_volume_nearest_bvh(
 ccl_device void deep_volume_clamp(KernelGlobals kg, const Ray &ray,
                                   const double depth, double &clip_end)
 {
-  const float4 z = deep_camera_depth_row(kernel_data.cam, kernel_data_array(camera_motion), ray.time);
+  const float4 z = deep_camera_depth_row(kernel_data.cam, kernel_data_array(camera_motion), ray.time, ray.P, ray.D);
   const double origin = double(z.x)*double(ray.P.x) + double(z.y)*double(ray.P.y) +
                          double(z.z)*double(ray.P.z) + double(z.w);
   const double direction = double(z.x)*double(ray.D.x) + double(z.y)*double(ray.D.y) +
@@ -564,8 +564,8 @@ ccl_device KernelDeepResult deep_volume_curves(KernelGlobals kg,
           events, density, stride, capacity, &count, write);
       if (reserved != DEEP_ERROR_NONE)
         return {DEEP_FAILED, 0, reserved};
-      const float z = deep_camera_depth(
-          kernel_data.cam, kernel_data_array(camera_motion), ray.time, ray.P + isect.t * ray.D);
+      const float z = deep_camera_depth_hit(
+          kernel_data.cam, kernel_data_array(camera_motion), ray.time, ray.P, ray.D, isect.t);
       if (!isfinite(z) || z <= 0)
         return {DEEP_FAILED, 0, DEEP_ERROR_DEPTH};
       deep_write_event(events, density, count * stride,
@@ -789,8 +789,8 @@ ccl_device KernelDeepResult deep_volume(KernelGlobals kg,
                 events, density, stride, capacity, &count, write);
             if (reserved != DEEP_ERROR_NONE)
               return {DEEP_FAILED, 0, reserved};
-            const float z = deep_camera_depth(
-                kernel_data.cam, kernel_data_array(camera_motion), ray.time, ray.P + hit.t * ray.D);
+            const float z = deep_camera_depth_hit(
+                kernel_data.cam, kernel_data_array(camera_motion), ray.time, ray.P, ray.D, hit.t);
             deep_write_event(events, density, count * stride,
                 {deep_event_pack(DEEP_SURFACE, hit.object), z, z, 1 - t.x, back ? -1.0f : 1.0f}, nullptr, write);
             ++count;

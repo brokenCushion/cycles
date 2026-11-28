@@ -507,6 +507,7 @@ text = text.replace('#include "DNA_screen_types.h"', '''#include "DNA_screen_typ
 #include "BKE_blender_project.hh"
 #include "BKE_image_format.hh"
 #include "BKE_main.hh"
+#include "BKE_scene.hh"
 #include "BLI_fileops.hh"
 #include "BLI_path_utils.hh"''', 1)
 anchor = '  session->set_output_driver(make_unique<BlenderOutputDriver>(b_engine));'
@@ -514,6 +515,11 @@ if text.count(anchor) != 2:
     raise RuntimeError('Unexpected offline/bake driver setup')
 text = text.replace(anchor, '''  auto output_driver = make_unique<BlenderOutputDriver>(b_engine);
 #ifdef WITH_CYCLES_DEEP_OPAQUE
+  /* Multi-view: each view writes its own deep file (set in the view loop). */
+  BlenderOutputDriver *deep_driver = output_driver.get();
+  string deep_base_path;
+  int deep_frame = 1;
+  bool deep_diagnostics = false;
   blender::PointerRNA deep_scene_ptr = RNA_id_pointer_create(&b_scene->id);
   blender::PointerRNA deep_cycles = RNA_pointer_get(&deep_scene_ptr, "cycles");
   blender::ViewLayer *deep_layer = DEG_get_evaluated_view_layer(b_depsgraph);
@@ -577,11 +583,6 @@ text = text.replace(anchor, '''  auto output_driver = make_unique<BlenderOutputD
         return;
       }
     }
-    if (deep_layers && (b_scene->r.scemode & blender::R_MULTIVIEW)) {
-      session->progress.set_error("Deep output requires mono rendering");
-      update_status_progress();
-      return;
-    }
   }
   if (!(b_engine.flag & blender::RE_ENGINE_PREVIEW) && layer_has_deep(deep_layer)) {
     char path[FILE_MAX];
@@ -595,10 +596,30 @@ text = text.replace(anchor, '''  auto output_driver = make_unique<BlenderOutputD
     }
     output_driver->set_deep_output(
         path, b_scene->r.cfra, get_boolean(deep_cycles, "deep_write_diagnostics"));
+    deep_base_path = path;
+    deep_frame = b_scene->r.cfra;
+    deep_diagnostics = get_boolean(deep_cycles, "deep_write_diagnostics");
   }
 #endif
   session->set_output_driver(std::move(output_driver));''', 1)
 stage_text('blender/session.cpp', text)
+edit('blender/session.cpp', '''    /* Update session itself. */
+    session->reset(effective_session_params, buffer_params);
+''', '''#ifdef WITH_CYCLES_DEEP_OPAQUE
+    if (!deep_base_path.empty() && (b_scene->r.scemode & blender::R_MULTIVIEW)) {
+      /* Each view is its own deep image, named like Blender's individual view
+       * images: the view suffix goes before .deep.exr (scene_L.deep.exr). */
+      const string stem = deep_base_path.substr(0, deep_base_path.size() - strlen(".deep.exr"));
+      deep_driver->set_deep_output(
+          stem + blender::BKE_scene_multiview_view_suffix_get(
+              &blender::DEG_get_input_scene(b_depsgraph)->r, b_rview_name.c_str()) +
+              ".deep.exr",
+          deep_frame, deep_diagnostics);
+    }
+#endif
+    /* Update session itself. */
+    session->reset(effective_session_params, buffer_params);
+''')
 edit('blender/session.cpp', '''  /* get buffer parameters */
   const SessionParams session_params = BlenderSync::get_session_params(
       b_engine, b_userpref, *b_scene, background, pixelsize);''', '''  /* get buffer parameters */

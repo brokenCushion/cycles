@@ -612,9 +612,13 @@ void validate_deep_scene(Scene *scene, SessionParams &params)
                  "deep volumes require CPU, CUDA or OptiX");
     /* Volume depth, clipping, object-space boundaries, grids and the CPU oracle
      * use the camera and object transforms interpolated at each ray's time, so
-     * camera and object transform motion are validated below like surfaces. */
-    require_deep(scene->camera->get_aperturesize() == 0 && scene->camera->get_nearclip() > 0,
-                 "deep volumes require a pinhole camera without depth of field and a positive near clip");
+     * camera and object transform motion are validated below like surfaces.
+     * Each ray starts at its own origin (lens point with depth of field, eye
+     * with spherical stereo, the image plane for orthographic cameras); media
+     * containing it are classified from that origin as native camera
+     * volume-stack initialization does, and depth stays affine along the ray. */
+    require_deep(scene->camera->get_nearclip() > 0,
+                 "deep volumes require a positive camera near clip");
   }
   require_deep((params.device.type == DEVICE_CPU || params.device.type == DEVICE_CUDA ||
                   params.device.type == DEVICE_OPTIX) &&
@@ -645,12 +649,26 @@ void validate_deep_scene(Scene *scene, SessionParams &params)
                    scene->film->get_filter_width() > 0,
                "requires a finite positive-width nonnegative camera filter");
   const Camera *camera = scene->camera;
+  /* Perspective, orthographic and every built-in panoramic projection, with or
+   * without depth of field and stereo eyes (MoonRay places no camera restriction
+   * on deep, pbr/core/DeepBuffer.cc:1201). Panoramic depth is the distance along
+   * the ray (deep_camera_depth_hit). OSL camera scripts are unqualified. */
   require_deep((camera->get_camera_type() == CAMERA_PERSPECTIVE ||
-                    (!volume && camera->get_camera_type() == CAMERA_ORTHOGRAPHIC)) &&
-                   !camera->get_use_perspective_motion() &&
-                   camera->get_stereo_eye() == Camera::STEREO_NONE &&
-                   !camera->get_use_spherical_stereo() && camera->script_name.empty(),
-               "requires mono perspective or surface orthographic camera without animated field of view");
+                camera->get_camera_type() == CAMERA_ORTHOGRAPHIC ||
+                camera->get_camera_type() == CAMERA_PANORAMA) &&
+                   !camera->get_use_perspective_motion() && camera->script_name.empty(),
+               "requires a perspective, orthographic or panoramic camera without animated field of "
+               "view or an OSL camera script");
+  /* Fisheye and mirror-ball images have pixels outside their image circle whose
+   * camera samples carry no ray. Deep records them as empty samples using the
+   * scheduled sample index, which adaptive sampling renumbers. */
+  require_deep(camera->get_camera_type() != CAMERA_PANORAMA ||
+                   !integrator->get_use_adaptive_sampling() ||
+                   (camera->get_panorama_type() != PANORAMA_FISHEYE_EQUIDISTANT &&
+                    camera->get_panorama_type() != PANORAMA_FISHEYE_EQUISOLID &&
+                    camera->get_panorama_type() != PANORAMA_FISHEYE_LENS_POLYNOMIAL &&
+                    camera->get_panorama_type() != PANORAMA_MIRRORBALL),
+               "fisheye and mirror ball cameras require adaptive sampling off for deep output");
   require_deep(camera->get_rolling_shutter_type() == Camera::ROLLING_SHUTTER_NONE,
                "rolling shutter is unsupported");
   if (integrator->get_motion_blur()) {
@@ -725,8 +743,9 @@ void validate_deep_scene(Scene *scene, SessionParams &params)
                "invalid aperture size, ratio, rotation or focal distance");
   require_deep(camera->get_nearclip() >= 0 && camera->get_farclip() > camera->get_nearclip() &&
                    isfinite_safe(camera->get_nearclip()) && isfinite_safe(camera->get_farclip()) &&
-                   isfinite_safe(camera->get_fov()) && camera->get_fov() > 0 &&
-                   camera->get_fov() < M_PI_F,
+                   (camera->get_camera_type() != CAMERA_PERSPECTIVE ||
+                    (isfinite_safe(camera->get_fov()) && camera->get_fov() > 0 &&
+                     camera->get_fov() < M_PI_F)),
                "invalid camera clipping or field of view");
   require_deep(camera->border.left == 0 && camera->border.bottom == 0 &&
                    camera->border.right == 1 && camera->border.top == 1,

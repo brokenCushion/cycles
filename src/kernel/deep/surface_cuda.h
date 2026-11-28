@@ -48,8 +48,8 @@ ccl_device KernelDeepResult deep_surface_cuda(KernelGlobals kg,
     /* Static or motion (deforming / motion-blurred) triangles and curves. */
     if (!deep_surface_primitive(isect.type))
       return {DEEP_FAILED, unsigned(count), DEEP_ERROR_PRIMITIVE};
-    const float depth = deep_camera_depth(
-        kernel_data.cam, kernel_data_array(camera_motion), ray.time, ray.P + ray.D * isect.t);
+    const float depth = deep_camera_depth_hit(
+        kernel_data.cam, kernel_data_array(camera_motion), ray.time, ray.P, ray.D, isect.t);
     if (!isfinite(depth) || depth <= 0)
       return {DEEP_FAILED, unsigned(count), DEEP_ERROR_DEPTH};
     ShaderDataTinyStorage storage{};
@@ -181,6 +181,20 @@ ccl_device void deep_surface_kernel(const int index,
       record->result = {DEEP_SKIPPED, 0, DEEP_ERROR_NONE};
       return;
     }
+  }
+  /* A camera sample with zero weight (outside a fisheye or mirror-ball image
+   * circle) has no ray: beauty counts it and writes nothing. Without a
+   * sample-count pass its sample index is the scheduled one. */
+  if (INTEGRATOR_STATE(state, path, queued_kernel) == 0) {
+    if (kernel_data.film.pass_sample_count != PASS_UNUSED) {
+      record->result = {DEEP_FAILED, 0, DEEP_ERROR_STATE};
+      return;
+    }
+    record->sample = scheduled;
+    record->result = record->sample >= uint(sample_limit) ?
+                         KernelDeepResult{DEEP_SKIPPED, 0, DEEP_ERROR_NONE} :
+                         KernelDeepResult{DEEP_COMPLETE, 0, DEEP_ERROR_NONE};
+    return;
   }
   record->sample = INTEGRATOR_STATE(state, path, sample);
   if (record->sample >= uint(sample_limit)) {

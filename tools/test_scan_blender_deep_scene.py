@@ -168,8 +168,9 @@ def apply_case(case,s,obj,mat,bsdf,out):
             s.cycles.use_deep_volume=True;cam.data.type='PERSP'
             node=n.new('ShaderNodeVolumeScatter');link(node.outputs[0],out.inputs['Volume'])
     elif case.startswith('volume_') and case!='volume':
-        # M-c: volume transform motion renders; deforming volume boundaries and DOF reject.
-        s.cycles.use_deep_volume=True;s.camera.data.type='PERSP';s.render.use_motion_blur=case!='volume_dof'
+        # Volume transform motion, deforming boundaries, DOF and every camera type render.
+        s.cycles.use_deep_volume=True;s.camera.data.type='PERSP'
+        s.render.use_motion_blur=case not in {'volume_dof','volume_ortho','volume_panoramic','volume_stereo'}
         node=n.new('ShaderNodeVolumeAbsorption');node.inputs['Color'].default_value=(0,0,0,1)
         link(node.outputs[0],out.inputs['Volume'])
         if case=='volume_object_motion':
@@ -182,12 +183,15 @@ def apply_case(case,s,obj,mat,bsdf,out):
             for frame,value in ((0,0.),(2,1.)):key.value=value;key.keyframe_insert('value',frame=frame)
         if case=='volume_dof':
             s.camera.data.dof.use_dof=True;s.camera.data.dof.focus_distance=8;s.camera.data.dof.aperture_fstop=2
+        if case=='volume_ortho':s.camera.data.type='ORTHO'
+        if case=='volume_panoramic':s.camera.data.type='PANO';s.camera.data.panorama_type='EQUIRECTANGULAR'
+        if case=='volume_stereo':s.render.use_multiview=True
     elif case!='diffuse':raise ValueError(case)
 
 
 def main():
     root=Path(sys.argv[sys.argv.index('--')+1]);root.mkdir(parents=True,exist_ok=False)
-    cases=['diffuse','hair_mesh','particle_hair','holdout_hair','shared_hair','light_reflection','light_transparent_depth','mix_float','mix_vector','ao_opacity','bevel_opacity','ao_color','bevel_color','ray_portal','displacement','muted','unreachable','group','adaptive','shadow_catcher','caustics','volume','panoramic','border','multiview','samples','time_limit','transparent_glass','rolling_shutter','guiding','strict_ids','deform','camera_off','instance','camera_motion','camera_motion_deform','camera_motion_reflected','camera_handedness_flip','camera_shear','camera_fov','camera_fov_vector','camera_volume_motion','hair_motion','hair_camera_motion','hair_motion_thick','hair_motion_volume','volume_object_motion','volume_deform_motion','volume_dof']
+    cases=['diffuse','hair_mesh','particle_hair','holdout_hair','shared_hair','light_reflection','light_transparent_depth','mix_float','mix_vector','ao_opacity','bevel_opacity','ao_color','bevel_color','ray_portal','displacement','muted','unreachable','group','adaptive','shadow_catcher','caustics','volume','panoramic','border','multiview','samples','time_limit','transparent_glass','rolling_shutter','guiding','strict_ids','deform','camera_off','instance','camera_motion','camera_motion_deform','camera_motion_reflected','camera_handedness_flip','camera_shear','camera_fov','camera_fov_vector','camera_volume_motion','hair_motion','hair_camera_motion','hair_motion_thick','hair_motion_volume','volume_object_motion','volume_deform_motion','volume_dof','volume_ortho','volume_panoramic','volume_stereo']
     from test_blender_deep_allowlist import CLOSURES,UTILITIES,LIGHT
     cases += ['candidate_'+name for name in [*CLOSURES,*UTILITIES,*('lp_'+x for x in LIGHT)]]
     results=[]
@@ -206,7 +210,7 @@ def main():
             try:bpy.ops.render.render()
             except RuntimeError as exc:error=str(exc)
             passed=error is None
-            if passed:assert list((root/name).glob('*.deep.exr'))
+            if passed:assert len(list((root/name).glob('*.deep.exr')))==(2 if s.render.use_multiview else 1)
             mismatch=blocked==passed
             row=dict(case=name,scanner_block=blocked,render_pass=passed,error=error,mismatch=mismatch,findings=[f for l in report['layers'] for f in l['findings'] if f['level']=='BLOCK'])
             results.append(row)

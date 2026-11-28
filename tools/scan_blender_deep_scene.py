@@ -65,7 +65,6 @@ SETTING_RULES = [
     ('guiding', lambda s,l: getattr(s.cycles, 'use_guiding', False), 'path guiding unsupported'),
     ('denoise_upscale', lambda s,l: s.cycles.use_denoising and getattr(s.cycles, 'denoising_upscale_factor', 1) != 1, 'denoise upscaling unsupported'),
     ('transparent_glass', lambda s,l: s.cycles.film_transparent_glass, 'transparent glass unsupported'),
-    ('multiview', lambda s,l: s.render.use_multiview, 'deep output requires mono rendering'),
     ('border', lambda s,l: s.render.use_border and (s.render.border_min_x != 0 or s.render.border_min_y != 0 or s.render.border_max_x != 1 or s.render.border_max_y != 1), 'camera borders unsupported'),
     ('rolling_shutter', lambda s,l: s.cycles.rolling_shutter_type != 'NONE', 'rolling shutter unsupported'),
     ('filter', lambda s,l: s.cycles.pixel_filter_type not in {'BOX','GAUSSIAN','BLACKMAN_HARRIS'} or not math.isfinite(s.cycles.filter_width) or s.cycles.filter_width <= 0, 'invalid camera filter'),
@@ -283,7 +282,8 @@ def resolved_path(scene, layer, frame):
 
 CAMERA_MOTION_REASON = ('deep motion requires finite rigid camera transforms without scale, '
                         'shear or a handedness change during the shutter')
-CAMERA_FOV_REASON = 'requires mono perspective or surface orthographic camera without animated field of view'
+CAMERA_FOV_REASON = ('requires a perspective, orthographic or panoramic camera without animated field of '
+                     'view or an OSL camera script')
 
 
 def camera_motion_findings(scene, camera, layer, depsgraph):
@@ -294,7 +294,7 @@ def camera_motion_findings(scene, camera, layer, depsgraph):
     data = camera.data
     blur = scene.render.use_motion_blur
     # Without motion blur only a vector pass synchronizes adjacent frames (shutter 2, no offset).
-    if data.type not in {'PERSP', 'ORTHO'} or not (blur or layer.use_pass_vector): return []
+    if data.type not in {'PERSP', 'ORTHO', 'PANO'} or not (blur or layer.use_pass_vector): return []
     shutter = scene.render.motion_blur_shutter if blur else 2.0
     delta = {'START': .5 * shutter, 'END': -.5 * shutter}.get(scene.render.motion_blur_position, 0.) if blur else 0.
     steps = 0
@@ -450,9 +450,14 @@ def scan(scene, layer_name=None, frame=None, device=None):
             if not camera: add('BLOCK','camera','No active camera')
             else:
                 data=camera.data
-                if data.type not in ({'PERSP'} if volume else {'PERSP','ORTHO'}): add('BLOCK','camera','requires mono perspective or surface orthographic camera')
+                if data.type not in {'PERSP','ORTHO','PANO'}: add('BLOCK','camera',CAMERA_FOV_REASON)
+                # Pixels outside a fisheye/mirror-ball image circle have no camera ray; deep numbers them
+                # with the scheduled sample, which adaptive sampling (and volumes' sample-count pass) renumber.
+                circle=data.type=='PANO' and getattr(data,'panorama_type','') in {'FISHEYE_EQUIDISTANT','FISHEYE_EQUISOLID','FISHEYE_LENS_POLYNOMIAL','MIRRORBALL'}
+                if circle and scene.cycles.use_adaptive_sampling: add('BLOCK','fisheye_adaptive','fisheye and mirror ball cameras require adaptive sampling off for deep output')
+                if circle and volume: add('WARN','fisheye_volume','with volumes in the scene, pixels outside a fisheye or mirror ball image circle stop the render (unsupported or incomplete camera capture state)')
                 if data.clip_start < 0 or data.clip_end <= data.clip_start or not math.isfinite(data.clip_end): add('BLOCK','clip','invalid camera clipping')
-                if volume and (data.dof.use_dof or data.clip_start<=0): add('BLOCK','volume_camera','deep volumes require a pinhole camera without depth of field and a positive near clip')
+                if volume and data.clip_start<=0: add('BLOCK','volume_camera','deep volumes require a positive camera near clip')
                 for level,rule,reason in camera_motion_findings(scene,camera,layer,lambda: bpy.context.evaluated_depsgraph_get() if window else layer.depsgraph): add(level,rule,reason)
                 if data.dof.use_dof and (data.dof.aperture_ratio<=0 or data.dof.aperture_fstop<=0): add('BLOCK','aperture','invalid aperture')
             if scene.render.use_motion_blur:

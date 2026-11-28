@@ -110,7 +110,7 @@ bool KERNEL_FUNCTION_FULL_NAME(deep_volume_oracle)(const ThreadKernelGlobalsCPU 
   ShaderData sd{};
   shader_setup_from_ray(kg, &sd, &ray, &hits[hit]);
   const VolumeStack entry = {object, sd.shader};
-  const float4 z = deep_camera_depth_row(kernel_data.cam, kernel_data_array(camera_motion), ray.time);
+  const float4 z = deep_camera_depth_row(kernel_data.cam, kernel_data_array(camera_motion), ray.time, ray.P, ray.D);
   const double origin = double(z.x)*double(ray.P.x) + double(z.y)*double(ray.P.y) +
                         double(z.z)*double(ray.P.z) + double(z.w);
   const double dz = double(z.x)*double(ray.D.x) + double(z.y)*double(ray.D.y) + double(z.z)*double(ray.D.z);
@@ -209,8 +209,8 @@ KernelDeepResult KERNEL_FUNCTION_FULL_NAME(deep_surface)(const ThreadKernelGloba
         transparency.x < 0 || transparency.x > 1 || transparency.y != transparency.x ||
         transparency.z != transparency.x)
       return {DEEP_FAILED, 0, DEEP_ERROR_EXTINCTION};
-    const float depth = deep_camera_depth(
-        kg->data.cam, kg->camera_motion.data, ray.time, ray.P + ray.D * isect.t);
+    const float depth = deep_camera_depth_hit(
+        kg->data.cam, kg->camera_motion.data, ray.time, ray.P, ray.D, isect.t);
     if (!isfinite(depth) || depth <= 0)
       return {DEEP_FAILED, 0, DEEP_ERROR_DEPTH};
     events[count] = {deep_event_pack(DEEP_SURFACE, isect.object), depth, depth, 1.0f - transparency.x, backfacing ? -1.0f : 1.0f};

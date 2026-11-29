@@ -15,6 +15,7 @@ Both full-resolution landscape production settings are accepted; see
 | [Validation policy](VALIDATION.md) | Final numerical, beauty, identity and cross-backend gates. |
 | [Architecture](ARCHITECTURE.md) | Core ownership and implementation invariants. |
 | [Developer verification](DEVELOPMENT.md) | Inspect published files, run core tests, and prepare full qualification. |
+| [Release and CI](RELEASE.md) | Reproduce the Windows Blender release; what GitHub CI checks. |
 | [Production evidence](evidence/README.md) | Accepted all-samples/64-sample results and checksums. |
 
 ## Provenance and future work

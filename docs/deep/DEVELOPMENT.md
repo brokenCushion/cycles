@@ -76,14 +76,18 @@ cmake --build build/deep-reference --config Release
 ctest --test-dir build/deep-reference -C Release --output-on-failure
 ```
 
-This standalone CMake project defines three tests: reconstruction, capture and
-analytic density cells. It needs neither Blender nor CUDA/OptiX. The optional
+This standalone CMake project defines four tests: reconstruction, capture,
+analytic density cells and mesh topology. It needs neither Blender nor CUDA/OptiX. The optional
 EXR tests additionally require OpenEXR and TBB. A full renderer build enables
 the remaining integration tests; see [building](../../BUILDING.md).
 
 This route was smoke-tested on Windows with CMake 3.31.2 and MSVC 19.44:
 3/3 passed, with 14.15 seconds of test time. It checks the source-only reference
 project, not the production renderer or a new reference baseline.
+
+GitHub Actions runs these tests on Linux and Windows, plus a CPU-only standalone
+renderer build with the deep CTests and a small deep render check; see
+[release build and continuous integration](RELEASE.md).
 
 ## 3. Reproduce full qualification
 

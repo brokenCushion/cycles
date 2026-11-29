@@ -1,0 +1,141 @@
+# SPDX-License-Identifier: Apache-2.0
+#
+# Deep output checks for the deep-output branch. GitHub-hosted runners have no
+# GPU, so everything here is CPU only (CUDA, OptiX and HIP are off). GPU and
+# Blender checks stay local: see docs/deep/RELEASE.md and docs/deep/VALIDATION.md.
+
+name: Deep
+
+on:
+  push:
+    branches: ["deep-output"]
+    paths-ignore: ["**.md", "web/**", "docs/**"]
+  pull_request:
+    branches: ["deep-output"]
+    paths-ignore: ["**.md", "web/**", "docs/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deep-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  python:
+    name: Python tests (no Blender)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Run tests
+        run: |
+          set -e
+          for test in tools/test_beauty_build_identity.py tools/test_deep_batch_schedule.py \
+                      tools/test_deep_identity.py tools/test_deep_regression_resume.py \
+                      src/deep/test_cuda_beauty_gate.py; do
+            echo "::group::$test"
+            python "$test"
+            echo "::endgroup::"
+          done
+
+  reference:
+    # The deep reference library and its tests build on their own, without
+    # Cycles or the precompiled libraries, so this job is quick on every OS.
+    name: Deep reference tests (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install zstd
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libzstd-dev
+      - name: Configure
+        shell: bash
+        run: |
+          zstd=()
+          if [ "$RUNNER_OS" = Linux ]; then
+            zstd=(-DZSTD_INCLUDE_DIRS=/usr/include -DZSTD_LIBRARIES=/usr/lib/x86_64-linux-gnu/libzstd.so)
+          fi
+          cmake -S src/deep -B build-deep -DBUILD_TESTING=ON -DCMAKE_BUILD_TYPE=Release "${zstd[@]}"
+      - name: Build
+        run: cmake --build build-deep --config Release --parallel 4
+      - name: Test
+        run: ctest --test-dir build-deep -C Release --output-on-failure
+
+  standalone:
+    name: Standalone Cycles CPU build, deep tests and render (Linux)
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Compute libraries key
+        id: libs_key
+        run: echo "sha=$(git ls-tree HEAD lib/linux_x64 | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
+
+      - name: Restore libraries
+        id: restore_libs
+        uses: actions/cache/restore@v4
+        with:
+          path: .git/modules/lib
+          key: deep-libs-linux-${{ steps.libs_key.outputs.sha }}
+
+      - name: Download precompiled libraries
+        run: python3 src/cmake/make_update.py --no-cycles
+
+      - name: Save libraries
+        if: steps.restore_libs.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: .git/modules/lib
+          key: deep-libs-linux-${{ steps.libs_key.outputs.sha }}
+
+      - name: Set up ccache
+        uses: hendrikmuhs/ccache-action@v1.2
+        with:
+          key: deep-standalone-linux
+          max-size: 2G
+
+      - name: Configure
+        run: >
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+          -DCMAKE_INSTALL_PREFIX="$GITHUB_WORKSPACE/install"
+          -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
+          -DWITH_CYCLES_DEVICE_CUDA=OFF -DWITH_CYCLES_DEVICE_OPTIX=OFF -DWITH_CYCLES_DEVICE_HIP=OFF
+          -DWITH_CYCLES_HYDRA_RENDER_DELEGATE=OFF -DWITH_CYCLES_USD=OFF
+          -DWITH_CYCLES_DEEP_OPAQUE=ON -DWITH_CYCLES_DEEP_TESTS=ON
+
+      - name: Build
+        run: cmake --build build --target install --parallel "$(nproc)"
+
+      - name: Deep unit tests
+        run: ctest --test-dir build --output-on-failure -R "cycles_deep|cycles_version"
+
+      - name: CPU deep render check
+        run: |
+          python -m pip install --quiet numpy OpenImageIO
+          mkdir -p render
+          ./install/cycles --background --device CPU --threads 4 --width 64 --height 48 --samples 16 \
+            --output render/beauty.exr --deep-output render/scene.deep.exr --deep-error 0.001 \
+            --deep-transparent tools/deep_alpha_scene.xml
+          python tools/check_deep_alpha.py render/scene.deep.exr render/beauty.exr --json render/alpha_check.json
+
+      - name: Upload render check
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: deep-render-check
+          path: render/
+          if-no-files-found: ignore

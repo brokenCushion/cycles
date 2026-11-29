@@ -1,0 +1,14 @@
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<!-- Small CPU deep check: a half-transparent quad partly over an opaque quad on a
+     transparent film, so flattened deep alpha ranges over 0, 0.5, 1 and 0.75. -->
+<cycles>
+<camera camera_type="perspective" fov=".9"/>
+<film filter_type="box" filter_width="1"/>
+<integrator seed="123" use_adaptive_sampling="false"/>
+<background transparent="true"><background name="b" color=".1 .1 .1"/><connect from="b background" to="output surface"/></background>
+<shader name="near"><emission name="e" color=".3 .5 .7"/><transparent_bsdf name="t" color="1 1 1"/>
+<mix_closure name="m" fac=".5"/><connect from="e emission" to="m closure1"/><connect from="t bsdf" to="m closure2"/><connect from="m closure" to="output surface"/></shader>
+<shader name="far"><emission name="e" color=".8 .4 .2"/><connect from="e emission" to="output surface"/></shader>
+<state shader="near"><mesh P="-0.5 -1.5 5 3 -1.5 5 3 1.5 5 -0.5 1.5 5" nverts="4" verts="0 1 2 3"/></state>
+<state shader="far"><mesh P="-4 -1 8 1 -1 8 1 1 8 -4 1 8" nverts="4" verts="0 1 2 3"/></state>
+</cycles>

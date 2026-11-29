@@ -1,0 +1,31 @@
+# SPDX-License-Identifier: Apache-2.0
+#
+# Local Markdown link check. Kept separate from the Deep workflow so that
+# documentation-only changes do not start the standalone build.
+
+name: Deep docs
+
+on:
+  push:
+    branches: ["deep-output"]
+    paths: ["**.md", "tools/check_markdown_links.py"]
+  pull_request:
+    branches: ["deep-output"]
+    paths: ["**.md", "tools/check_markdown_links.py"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  links:
+    name: Markdown links
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Check local links and headings
+        run: python tools/check_markdown_links.py

@@ -79,6 +79,9 @@ class Object : public Node {
   bool intersects_volume;
 #ifdef WITH_CYCLES_DEEP_OPAQUE
   bool deep_volume_self_intersects = false;
+  /* Deep volume capture pairs this boundary's crossings; give CPU and OptiX a
+   * search tree for it (set by validate_deep_scene). */
+  bool deep_volume_boundary_tree = false;
 #endif
 
   /* Specifies the position of the object in scene->objects and
@@ -175,6 +178,7 @@ class ObjectManager {
   void device_update(Device *device, DeviceScene *dscene, Scene *scene, Progress &progress);
   void device_update_transforms(DeviceScene *dscene, Scene *scene, Progress &progress);
   void device_update_prim_offsets(Device *device, DeviceScene *dscene, Scene *scene);
+  void device_update_deep_volume_trees(DeviceScene *dscene, Scene *scene);
 
   void device_update_flags(Device *device,
                            DeviceScene *dscene,

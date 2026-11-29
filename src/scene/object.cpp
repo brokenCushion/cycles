@@ -802,6 +802,128 @@ void ObjectManager::device_update_prim_offsets(Device *device, DeviceScene *dsce
 
   dscene->object_prim_offset.copy_to_device();
   dscene->object_prim_offset.clear_modified();
+  device_update_deep_volume_trees(dscene, scene);
+}
+
+/* Search trees for the exact deep volume boundary crossing search on CPU and
+ * OptiX (kernel/deep/volume.h, deep_volume_nearest_tree). Without them every
+ * crossing scans the whole boundary mesh in double precision, which costs
+ * crossings x triangles per camera ray (hours per sample for a displaced or VDB
+ * boundary on a GPU). The array always holds one header per object (root node
+ * index, or -1 for the reference scan). Boxes are FLOAT min/max over every
+ * motion step; the kernel pads them, so culling stays conservative. */
+void ObjectManager::device_update_deep_volume_trees(DeviceScene *dscene, Scene *scene)
+{
+  const size_t num_objects = scene->objects.size();
+  vector<float4> tree(num_objects ? num_objects : 1,
+                      make_float4(__int_as_float(-1), 0.0f, 0.0f, 0.0f));
+#ifdef WITH_CYCLES_DEEP_OPAQUE
+  map<const Geometry *, int> roots;
+  for (Object *ob : scene->objects) {
+    Geometry *geom = ob->get_geometry();
+    if (!ob->deep_volume_boundary_tree || !geom || !(geom->is_mesh() || geom->is_volume()))
+      continue;
+    const Mesh *mesh = static_cast<const Mesh *>(geom);
+    const size_t num_triangles = mesh->num_triangles();
+    /* Matches the kernel: 32 or fewer triangles keep the scan. */
+    if (num_triangles <= 32 || num_triangles >= (size_t(1) << 30))
+      continue;
+    auto found = roots.find(geom);
+    if (found != roots.end()) {
+      tree[ob->get_device_index()].x = __int_as_float(found->second);
+      continue;
+    }
+    /* Every vertex position the kernel can read for this boundary: the
+     * center step and each motion step. */
+    vector<const packed_float3 *> steps;
+    const Attribute *position = mesh->attributes.find(ATTR_STD_POSITION);
+    if (position) {
+      for (int step = 0; step < position->num_motion_steps(); ++step) {
+        if (const packed_float3 *packed = position->data<packed_float3>(step))
+          steps.push_back(packed);
+      }
+    }
+    if (steps.empty() && mesh->get_position())
+      steps.push_back(mesh->get_position());
+    if (steps.empty())
+      continue;
+    vector<BoundBox> boxes(num_triangles, BoundBox::empty);
+    vector<float3> centers(num_triangles);
+    for (size_t i = 0; i < num_triangles; ++i) {
+      const Mesh::Triangle t = mesh->get_triangle(i);
+      for (const packed_float3 *p : steps) {
+        for (int j = 0; j < 3; ++j)
+          boxes[i].grow(make_float3(p[t.v[j]].x, p[t.v[j]].y, p[t.v[j]].z));
+      }
+      centers[i] = boxes[i].center();
+    }
+    const int prim_offset = int(geom->prim_offset);
+    vector<int> order(num_triangles);
+    for (size_t i = 0; i < num_triangles; ++i)
+      order[i] = int(i);
+    /* Nodes are two float4 (lower + left child or -leaf size, upper + right
+     * child); a leaf's primitives follow in a third. Median splits on the
+     * widest centroid axis keep the depth near log2(triangles), well below
+     * the kernel's 64-entry stack. */
+    struct Pending {
+      int first, end, node;
+    };
+    vector<Pending> work;
+    const int root = int(tree.size());
+    tree.resize(tree.size() + 2);
+    work.push_back({0, int(num_triangles), root});
+    while (!work.empty()) {
+      const Pending range = work.back();
+      work.pop_back();
+      BoundBox bounds = BoundBox::empty, centroid = BoundBox::empty;
+      for (int i = range.first; i < range.end; ++i) {
+        bounds.grow(boxes[order[i]]);
+        centroid.grow(centers[order[i]]);
+      }
+      const int count = range.end - range.first;
+      tree[range.node] = make_float4(bounds.min.x, bounds.min.y, bounds.min.z, 0.0f);
+      tree[range.node + 1] = make_float4(bounds.max.x, bounds.max.y, bounds.max.z, 0.0f);
+      if (count <= 4) {
+        int prims[4] = {-1, -1, -1, -1};
+        for (int i = 0; i < count; ++i)
+          prims[i] = prim_offset + order[range.first + i];
+        tree[range.node].w = __int_as_float(-count);
+        tree[range.node + 2] = make_float4(__int_as_float(prims[0]), __int_as_float(prims[1]),
+                                           __int_as_float(prims[2]), __int_as_float(prims[3]));
+        continue;
+      }
+      const float3 extent = centroid.size();
+      const int axis = (extent.x >= extent.y && extent.x >= extent.z) ? 0 :
+                       (extent.y >= extent.z ? 1 : 2);
+      const int middle = range.first + count / 2;
+      std::nth_element(order.begin() + range.first,
+                       order.begin() + middle,
+                       order.begin() + range.end,
+                       [&](const int a, const int b) {
+                         const float ca = axis == 0 ? centers[a].x :
+                                                      (axis == 1 ? centers[a].y : centers[a].z);
+                         const float cb = axis == 0 ? centers[b].x :
+                                                      (axis == 1 ? centers[b].y : centers[b].z);
+                         return ca < cb || (ca == cb && a < b);
+                       });
+      /* Leaf children reserve their primitive entry with their node. */
+      const int left = int(tree.size());
+      tree.resize(tree.size() + (middle - range.first <= 4 ? 3 : 2));
+      const int right = int(tree.size());
+      tree.resize(tree.size() + (range.end - middle <= 4 ? 3 : 2));
+      tree[range.node].w = __int_as_float(left);
+      tree[range.node + 1].w = __int_as_float(right);
+      work.push_back({middle, range.end, right});
+      work.push_back({range.first, middle, left});
+    }
+    roots[geom] = root;
+    tree[ob->get_device_index()].x = __int_as_float(root);
+  }
+#endif
+  float4 *data = dscene->deep_volume_bvh.alloc(tree.size());
+  std::copy(tree.begin(), tree.end(), data);
+  dscene->deep_volume_bvh.copy_to_device();
+  dscene->deep_volume_bvh.clear_modified();
 }
 
 void ObjectManager::device_update_transforms(DeviceScene *dscene, Scene *scene, Progress &progress)
@@ -1183,6 +1305,7 @@ void ObjectManager::device_free(Device * /*unused*/, DeviceScene *dscene, bool f
   dscene->object_motion.free_if_need_realloc(force_free);
   dscene->object_flag.free_if_need_realloc(force_free);
   dscene->object_prim_offset.free_if_need_realloc(force_free);
+  dscene->deep_volume_bvh.free_if_need_realloc(force_free);
 }
 
 void ObjectManager::apply_static_transforms(DeviceScene *dscene, Scene *scene, Progress &progress)

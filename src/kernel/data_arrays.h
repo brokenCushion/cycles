@@ -88,6 +88,8 @@ KERNEL_DATA_ARRAY(KernelOctreeNode, volume_tree_nodes)
 KERNEL_DATA_ARRAY(KernelOctreeRoot, volume_tree_roots)
 KERNEL_DATA_ARRAY(int, volume_tree_root_ids)
 KERNEL_DATA_ARRAY(float, volume_step_size)
+/* Deep volume boundary search trees (see kernel/deep/volume.h). */
+KERNEL_DATA_ARRAY(float4, deep_volume_bvh)
 
 /* image textures */
 KERNEL_DATA_ARRAY(KernelImageTexture, image_textures)

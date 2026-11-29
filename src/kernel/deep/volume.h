@@ -369,6 +369,85 @@ ccl_device_inline bool deep_volume_nearest_bvh(
 }
 #endif
 
+#if !defined(__KERNEL_CUDA__) || defined(__KERNEL_OPTIX__)
+/* CPU and OptiX have no BVH2 nodes. Large deep volume boundaries get a small
+ * host-built tree (ObjectManager::device_update_deep_volume_trees): node boxes
+ * enclose every motion step of their triangles, and every visited triangle is
+ * refined exactly as in the reference scan. The nearest crossing is the
+ * smallest (depth, primitive) pair after the cursor, so visiting order and
+ * conservative box culling cannot change it. Without a tree (small or
+ * unflagged boundaries) the scan below is used. Nodes are two float4 (lower
+ * bounds + left child or -leaf size, upper bounds + right child); a leaf's
+ * primitives follow in one float4. */
+constexpr int DEEP_VOLUME_TREE_STACK = 64;
+
+ccl_device_inline int deep_volume_tree_root(KernelGlobals kg, const int object)
+{
+  return __float_as_int(kernel_data_fetch(deep_volume_bvh, object).x);
+}
+
+ccl_device_inline bool deep_volume_tree_hit(KernelGlobals kg, const int node,
+                                            const double origin[3], const double direction[3],
+                                            const double cursor, const double nearest,
+                                            ccl_private double &entry)
+{
+  const float4 a = kernel_data_fetch(deep_volume_bvh, node);
+  const float4 b = kernel_data_fetch(deep_volume_bvh, node + 1);
+  const double lower[3] = {double(a.x), double(a.y), double(a.z)};
+  const double upper[3] = {double(b.x), double(b.y), double(b.z)};
+  return deep_volume_bounds_entry(origin, direction, lower, upper, cursor, nearest, entry);
+}
+
+ccl_device_inline bool deep_volume_nearest_tree(
+    KernelGlobals kg, const int root, const int object, const double origin[3],
+    const double direction[3], const double cursor, const int cursor_prim, double &nearest,
+    double &near_u, double &near_v, int &near_prim, bool &back, const float time)
+{
+  int stack[DEEP_VOLUME_TREE_STACK];
+  int pending = 0, node = root;
+  double entry;
+  if (!deep_volume_tree_hit(kg, node, origin, direction, cursor, nearest, entry))
+    return true;
+  while (true) {
+    const int left = __float_as_int(kernel_data_fetch(deep_volume_bvh, node).w);
+    if (left > 0) {
+      const int right = __float_as_int(kernel_data_fetch(deep_volume_bvh, node + 1).w);
+      double near_left = 0, near_right = 0;
+      const bool hit_left = deep_volume_tree_hit(
+          kg, left, origin, direction, cursor, nearest, near_left);
+      const bool hit_right = deep_volume_tree_hit(
+          kg, right, origin, direction, cursor, nearest, near_right);
+      if (hit_left && hit_right) {
+        if (pending == DEEP_VOLUME_TREE_STACK)
+          return false;
+        const bool left_first = near_left <= near_right;
+        stack[pending++] = left_first ? right : left;
+        node = left_first ? left : right;
+        continue;
+      }
+      if (hit_left || hit_right) {
+        node = hit_left ? left : right;
+        continue;
+      }
+    }
+    else {
+      const float4 packed = kernel_data_fetch(deep_volume_bvh, node + 2);
+      const int prims[4] = {__float_as_int(packed.x), __float_as_int(packed.y),
+                            __float_as_int(packed.z), __float_as_int(packed.w)};
+      for (int i = 0; i < -left && i < 4; ++i)
+        deep_volume_candidate(kg, object, prims[i], origin, direction, cursor, cursor_prim,
+                              nearest, near_u, near_v, near_prim, back, time);
+    }
+    /* Revisit deferred subtrees only if they can still hold a nearer crossing. */
+    do {
+      if (!pending)
+        return true;
+      node = stack[--pending];
+    } while (!deep_volume_tree_hit(kg, node, origin, direction, cursor, nearest, entry));
+  }
+}
+#endif
+
 /* The opaque event depth is rounded upward, so this clip cannot discard any
  * visible portion before the depth whose remaining transmittance was bounded. */
 ccl_device void deep_volume_clamp(KernelGlobals kg, const Ray &ray,
@@ -434,6 +513,9 @@ ccl_device KernelDeepResult deep_volume_object(
    * as boundaries of the union. Ordinary and open meshes keep their path. */
   bool count_winding = folded;
   int winding = 0;
+#if !defined(__KERNEL_CUDA__) || defined(__KERNEL_OPTIX__)
+  const int tree = size > 32 ? deep_volume_tree_root(kg, object) : -1;
+#endif
   for (int step = 0; step < (density ? 16384 : 128); ++step) {
     double nearest = double(FLT_MAX), near_u = 0, near_v = 0;
     int near_prim = -1;
@@ -445,11 +527,18 @@ ccl_device KernelDeepResult deep_volume_object(
         return {DEEP_FAILED, 0, DEEP_ERROR_CAPACITY};
     }
     else
+#else
+    if (tree > 0) {
+      if (!deep_volume_nearest_tree(kg, tree, object, origin, direction, cursor, cursor_prim,
+                                    nearest, near_u, near_v, near_prim, back, ray.time))
+        return {DEEP_FAILED, 0, DEEP_ERROR_CAPACITY};
+    }
+    else
 #endif
     {
-      /* Small bounds and CPU/OptiX retain the exact reference scan.
-       * OptiX has no BVH2 nodes; RT cores discover objects, while this scan
-       * preserves grazing double-precision crossings without FLOAT filtering. */
+      /* Small or untreed bounds retain the exact reference scan. RT cores
+       * discover objects, while refinement preserves grazing double-precision
+       * crossings without FLOAT filtering. */
       for (int i = 0; i < size; ++i)
         deep_volume_candidate(kg, object, first + i, origin, direction, cursor, cursor_prim,
                               nearest, near_u, near_v, near_prim, back, ray.time);

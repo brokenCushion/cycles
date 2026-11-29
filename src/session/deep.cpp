@@ -787,6 +787,8 @@ void validate_deep_scene(Scene *scene, SessionParams &params)
    * object below; they stay supported (an open interval ends at the clip end). */
   std::map<const Geometry *, size_t> open_volume_meshes;
   std::set<const Geometry *> intersecting_volume_meshes;
+  /* Boundaries whose crossings deep_volume_object pairs (search trees). */
+  std::set<const Geometry *> volume_boundaries;
   for (Geometry *geometry : scene->geometry) {
     /* Camera-only deep traversal cannot record geometry outside this set. */
     if (!camera_geometry.count(geometry))
@@ -804,6 +806,7 @@ void validate_deep_scene(Scene *scene, SessionParams &params)
        * (VdbVolume.cc:389 velocity grid). */
       require_deep(!geometry->has_motion_blur() && geometry->get_used_shaders().size() == 1,
                    "native deep grids require static geometry with one material");
+      volume_boundaries.insert(geometry);
       auto *shader = static_cast<Shader *>(geometry->get_used_shaders()[0]);
       if (shader_evaluated_volume(scene, params.deep, shader))
         validate_shader(scene, shader, false, transparent || volume, volume, true);
@@ -855,6 +858,7 @@ void validate_deep_scene(Scene *scene, SessionParams &params)
         const Mesh *mesh = static_cast<Mesh *>(geometry);
         require_deep(geometry->get_used_shaders().size() == 1 && mesh->num_triangles() >= 1,
                      "deep volume mesh must have one material and a triangle boundary");
+        volume_boundaries.insert(geometry);
         const auto *vertices = mesh->get_position();
         std::map<std::pair<int, int>, int> directed_edges;
         double signed_volume = 0;
@@ -920,8 +924,11 @@ void validate_deep_scene(Scene *scene, SessionParams &params)
   }
   for (Object *object : scene->objects) {
     const bool self_intersects = intersecting_volume_meshes.count(object->get_geometry()) != 0;
-    if (object->deep_volume_self_intersects != self_intersects) {
+    const bool boundary_tree = volume_boundaries.count(object->get_geometry()) != 0;
+    if (object->deep_volume_self_intersects != self_intersects ||
+        object->deep_volume_boundary_tree != boundary_tree) {
       object->deep_volume_self_intersects = self_intersects;
+      object->deep_volume_boundary_tree = boundary_tree;
       object->tag_update(scene);
     }
     if (self_intersects && (object->get_visibility() & PATH_RAY_VISIBILITY_CAMERA))

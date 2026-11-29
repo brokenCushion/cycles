@@ -15,7 +15,6 @@
 #include <unordered_set>
 #include <map>
 #include <memory>
-#include <queue>
 
 namespace ccl::deep {
 std::vector<IntervalSample> merge_surface_depths(const std::vector<IntervalSample> &source,
@@ -273,73 +272,128 @@ void merge_to_budget(std::vector<IntervalSample> &spans, const size_t limit, con
   if (n <= limit)
     return;
   constexpr size_t none = std::numeric_limits<size_t>::max();
-  std::vector<size_t> next(n, none), previous(n, none);
-  std::vector<double> tau(n);
-  std::vector<uint32_t> version(n, 0);
-  std::vector<char> alive(n, 1);
+  struct Node {
+    size_t previous, next = none, position = none;
+    double tau, rate, cost;
+    bool alive = true;
+  };
+  std::vector<Node> nodes;
+  nodes.reserve(n);
   std::map<int, size_t> last;
   for (size_t i = 0; i < n; ++i) {
-    tau[i] = spans[i].front < spans[i].back ? -std::log1p(-spans[i].alpha) : 0;
-    size_t p = i ? i - 1 : none;
+    const auto &span = spans[i];
+    size_t previous = i == 0 ? none : i - 1;
     if (per_object) {
-      const auto found = last.find(spans[i].object);
-      p = found == last.end() ? none : found->second;
-      last[spans[i].object] = i;
+      auto [entry, inserted] = last.try_emplace(span.object, i);
+      previous = inserted ? none : entry->second;
+      entry->second = i;
     }
-    previous[i] = p;
-    if (p != none)
-      next[p] = i;
+    const double tau = span.front < span.back ? -std::log1p(-span.alpha) : 0;
+    nodes.push_back({previous, none, none, tau,
+                     span.front < span.back ? tau / (span.back - span.front) : 0, 0});
+    if (previous != none)
+      nodes[previous].next = i;
   }
-  struct Candidate {
-    double cost;
-    size_t a, b;
-    uint32_t va, vb;
+  /* The heap holds at most one candidate per left neighbour. Changed spans
+   * update those entries in place, so there are no stale pairs to pop. */
+  std::vector<size_t> heap;
+  heap.reserve(n);
+  auto before = [&](const size_t a, const size_t b) {
+    return nodes[a].cost != nodes[b].cost ? nodes[a].cost < nodes[b].cost : a < b;
   };
-  auto later = [](const Candidate &x, const Candidate &y) {
-    return x.cost != y.cost ? x.cost > y.cost : x.a > y.a;
+  auto repair = [&](size_t pos) {
+    const size_t node = heap[pos];
+    if (pos && before(node, heap[(pos - 1) / 2])) {
+      do {
+        const size_t parent = (pos - 1) / 2;
+        heap[pos] = heap[parent];
+        nodes[heap[pos]].position = pos;
+        pos = parent;
+      } while (pos && before(node, heap[(pos - 1) / 2]));
+    }
+    else {
+      while (2 * pos + 1 < heap.size()) {
+        size_t child = 2 * pos + 1;
+        if (child + 1 < heap.size() && before(heap[child + 1], heap[child]))
+          ++child;
+        if (!before(heap[child], node))
+          break;
+        heap[pos] = heap[child];
+        nodes[heap[pos]].position = pos;
+        pos = child;
+      }
+    }
+    heap[pos] = node;
+    nodes[node].position = pos;
   };
-  std::priority_queue<Candidate, std::vector<Candidate>, decltype(later)> heap(later);
-  auto consider = [&](const size_t a) {
-    if (a == none || next[a] == none)
+  auto erase = [&](const size_t a) {
+    const size_t pos = nodes[a].position;
+    if (pos == none)
       return;
-    const size_t b = next[a];
+    nodes[a].position = none;
+    const size_t tail = heap.back();
+    heap.pop_back();
+    if (pos < heap.size()) {
+      heap[pos] = tail;
+      repair(pos);
+    }
+  };
+  auto eligible = [&](const size_t a) {
+    const size_t b = nodes[a].next;
+    if (b == none)
+      return false;
     const auto &x = spans[a], &y = spans[b];
+    const double tau = nodes[a].tau + nodes[b].tau;
     if (!(x.front < x.back && y.front < y.back && x.back == y.front) ||
-        -std::expm1(-(tau[a] + tau[b])) > max_interval_alpha)
-      return;
-    heap.push({std::abs(tau[a] / (x.back - x.front) - tau[b] / (y.back - y.front)), a, b,
-               version[a], version[b]});
+        (!(tau < max_interval_tau) && -std::expm1(-tau) > max_interval_alpha))
+      return false;
+    nodes[a].cost = std::abs(nodes[a].rate - nodes[b].rate);
+    return true;
   };
-  for (size_t i = 0; i < n; ++i)
-    consider(i);
+  auto update = [&](const size_t a) {
+    if (a == none)
+      return;
+    if (!eligible(a)) {
+      erase(a);
+      return;
+    }
+    if (nodes[a].position == none) {
+      nodes[a].position = heap.size();
+      heap.push_back(a);
+    }
+    repair(nodes[a].position);
+  };
+  for (size_t a = 0; a < n; ++a)
+    if (eligible(a))
+      heap.push_back(a);
+  std::make_heap(heap.begin(), heap.end(), [&](size_t a, size_t b) { return before(b, a); });
+  for (size_t pos = 0; pos < heap.size(); ++pos)
+    nodes[heap[pos]].position = pos;
   size_t count = n;
   while (count > limit && !heap.empty()) {
-    const Candidate c = heap.top();
-    heap.pop();
-    if (!alive[c.a] || !alive[c.b] || version[c.a] != c.va || version[c.b] != c.vb ||
-        next[c.a] != c.b)
-      continue;
-    auto &x = spans[c.a];
-    const auto &y = spans[c.b];
-    tau[c.a] += tau[c.b];
+    const size_t a = heap.front(), b = nodes[a].next;
+    Node &left = nodes[a], &right = nodes[b];
+    auto &x = spans[a];
+    const auto &y = spans[b];
+    left.tau += right.tau;
+    left.rate = left.tau / (y.back - x.front);
     const bool same = x.object == y.object && x.facing == y.facing;
-    x = {x.front, y.back, -std::expm1(-tau[c.a]), same ? x.object : -1, same ? x.facing : 0};
-    alive[c.b] = 0;
-    next[c.a] = next[c.b];
-    if (next[c.b] != none)
-      previous[next[c.b]] = c.a;
-    ++version[c.a];
+    x = {x.front, y.back, -std::expm1(-left.tau), same ? x.object : -1, same ? x.facing : 0};
+    erase(b);
+    right.alive = false;
+    left.next = right.next;
+    if (left.next != none)
+      nodes[left.next].previous = a;
     --count;
-    consider(previous[c.a]);
-    consider(c.a);
+    update(a);
+    update(left.previous);
   }
   size_t kept = 0;
   for (size_t i = 0; i < n; ++i)
-    if (alive[i])
+    if (nodes[i].alive)
       spans[kept++] = spans[i];
   spans.resize(kept);
 }
-
 /* Exact extrema of the difference of two exponentials on one span. */
 double exponential_error(double ta, double ra, double tb, double rb, double width)
 {
@@ -696,7 +750,6 @@ std::vector<IntervalSample> reconstruct_volume(std::vector<VolumeCameraSample> s
       reduction_tolerance > 1e-2)
     throw std::invalid_argument("Invalid volume reconstruction budget");
   std::unordered_set<uint64_t> ids;
-  std::vector<double> boundaries;
   double max_weight = 0;
   size_t input_slots = 0;
   for (const auto &s : samples) {
@@ -713,14 +766,11 @@ std::vector<IntervalSample> reconstruct_volume(std::vector<VolumeCameraSample> s
           v.back <= v.front || !std::isfinite(v.optical_depth) || v.optical_depth < 0 ||
           !std::isfinite(v.optical_depth / (v.back - v.front)))
         throw std::invalid_argument("Invalid volume extinction interval");
-      boundaries.push_back(v.front);
-      boundaries.push_back(v.back);
     }
     for (const auto &srf : s.camera.events) {
       if (!std::isfinite(srf.depth) || srf.depth <= 0 || !std::isfinite(srf.alpha) ||
           srf.alpha < 0 || srf.alpha > 1)
         throw std::invalid_argument("Invalid volume surface event");
-      boundaries.push_back(srf.depth);
     }
   }
   if (!max_weight)
@@ -729,7 +779,6 @@ std::vector<IntervalSample> reconstruct_volume(std::vector<VolumeCameraSample> s
     /* Balanced convex averages add at most one fitting/reduction allowance
      * per level, rather than rescanning every ray at every union boundary.
      * Reuse the same two-ray fitter and divide the existing total budget. */
-    std::vector<double>().swap(boundaries);
     std::vector<VolumeCameraSample> working;
     working.reserve(samples.size());
     for (auto &sample : samples)
@@ -965,6 +1014,20 @@ std::vector<IntervalSample> reconstruct_volume(std::vector<VolumeCameraSample> s
       *first_weight = sum > 0 ? first / sum : .5;
     return sum / total;
   };
+  /* The single-ray and balanced-tree paths above do not need this union. */
+  std::vector<double> boundaries;
+  size_t boundary_count = 0;
+  for (const auto &sample : samples)
+    boundary_count += 2 * sample.intervals.size() + sample.camera.events.size();
+  boundaries.reserve(boundary_count);
+  for (const auto &sample : samples) {
+    for (const auto &v : sample.intervals) {
+      boundaries.push_back(v.front);
+      boundaries.push_back(v.back);
+    }
+    for (const auto &surface : sample.camera.events)
+      boundaries.push_back(surface.depth);
+  }
   std::sort(boundaries.begin(), boundaries.end());
   boundaries.erase(std::unique(boundaries.begin(), boundaries.end()), boundaries.end());
   std::vector<SurfaceEvent> tags;
@@ -976,11 +1039,10 @@ std::vector<IntervalSample> reconstruct_volume(std::vector<VolumeCameraSample> s
   size_t tag = 0;
   const bool pair = samples.size() == 2;
   /* Boundary queries sweep forward; recursive fitting retains random access. */
-  double before = boundaries.empty() ? 1 : raw(boundaries.front(), true, nullptr, true);
+  double wa = .5;
+  double before = boundaries.empty() ? 1 : raw(boundaries.front(), true, pair ? &wa : nullptr, true);
   for (size_t i = 0; i < boundaries.size(); ++i) {
     const double z = boundaries[i];
-    double wa = .5;
-    const double ta = raw(z, false, pair ? &wa : nullptr, true);
     int object = -1, facing = 0;
     bool found = false;
     while (tag < tags.size() && tags[tag].depth == z) {
@@ -988,6 +1050,9 @@ std::vector<IntervalSample> reconstruct_volume(std::vector<VolumeCameraSample> s
       if (!found) { object = event.object; facing = event.facing; found = true; }
       else if (object != event.object || facing != event.facing) { object = -1; facing = 0; }
     }
+    /* Only a surface with positive opacity and weight changes the value
+     * at this depth. Reuse the previous span's endpoint for volume cuts. */
+    const double ta = found ? raw(z, false, pair ? &wa : nullptr, true) : before;
     emit(z, z, before, ta, object, facing);
     if (i + 1 == boundaries.size())
       break;
@@ -1042,6 +1107,7 @@ std::vector<IntervalSample> reconstruct_volume(std::vector<VolumeCameraSample> s
     fit(fit, z, end, ta, tb, wa, wb, 0);
     /* The next surface query is this same depth and before-event value. */
     before = tb;
+    wa = wb;
   }
   finish_budget();
   return result;

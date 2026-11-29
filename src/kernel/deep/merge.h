@@ -313,6 +313,16 @@ ccl_device_noinline int deep_merge_events(ccl_global KernelDeepEvent *events,
         }
       }
       deep_merge_store(events, density, stride, output, compact, output_companion, run);
+#ifndef __KERNEL_GPU__
+      if (freed == wanted && stride == 1 && !compact) {
+        /* The rest of this planar CPU buffer keeps its original records.
+         * Move the suffix in bulk without decoding or recomputing its rates. */
+        std::memmove(events + output + 1, events + i, (count - i) * sizeof(*events));
+        if (density)
+          std::memmove(density + output + 1, density + i, (count - i) * sizeof(*density));
+        return freed;
+      }
+#endif
       output_companion += run.has_companion ? 1 : 0;
       ++output;
       run = next;

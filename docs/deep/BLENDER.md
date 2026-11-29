@@ -32,6 +32,9 @@ Blender preferences.
    similar density are merged to fit, keeping transmittance at every kept
    boundary. Merging is slow on GPU (about 3x per affected render), so raising
    the limit or the step is faster. Shader and grid volumes use at least 4096.
+   A larger step is not always faster: adaptive stepping refines where the
+   density changes (junkshop smoke: step 0.1 or 0.2 took as long as 0.05 and was
+   less accurate).
 6. Run the read-only scanner first (see [Read-only scene scanner](#read-only-scene-scanner));
    it reports blockers before you spend render time.
 7. VDB volume layers (more than 8 samples) merge during render and need little
@@ -187,6 +190,19 @@ file is never visible under its final name.
   --deep-memory-mb budget", set Deep Working Memory to the printed
   `minimum deep_memory_mb`; that value covers every row. VDB volume layers no
   longer hit this.
+- **Volume render time.** Deep volume layers cost far more per sample than
+  surface layers, because every camera ray records the volume along its whole
+  length. On the junkshop Volume layer (VDB dust filling the room, OptiX RTX 3080,
+  2000x1000) one sample takes about 80 s; on Robots (displaced smoke mesh) about
+  7 s. Shortly after the first sample starts, the log warns with the measured cost
+  per ray and an estimate for the whole render when it will take more than an
+  hour. Max Events and Volume Step do not change the cost of VDB volumes (their
+  voxels set the step, and capture keeps at least 4096 events). Set **Deep
+  Samples** (for example 32) to capture deep from the first samples only; beauty
+  keeps all its samples. On the junkshop dust, 32 deep samples are within 0.0016
+  alpha of 64. Before this fix, CPU and OptiX searched the whole boundary mesh
+  for every crossing (hours per sample on OptiX for the dust's VDB boundary, 29
+  s per sample for the smoke); they now use a search tree with identical results.
 - **Volume merge cost.** Merging uses render-thread time (about +60% per pass on
   CPU). On CUDA/OptiX it currently runs on one host thread, so strict volume
   renders are slower on GPU (up to about 3.6x on the motion VDB test).

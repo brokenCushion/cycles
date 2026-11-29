@@ -822,10 +822,12 @@ void PathTrace::reset_deep(const DeepSettings &settings, const BufferParams &par
       throw std::invalid_argument("Native deep CPU buffers exceed memory budget");
     capture_bytes -= size_t(worker_bytes);
   }
+  size_t gpu_staging_bytes = 0;
   if (settings.volume_grid && device_->info.type != DEVICE_CPU) {
-    if (capture_bytes <= PathTraceWorkGPU::deep_grid_staging_bytes)
+    gpu_staging_bytes = PathTraceWorkGPU::deep_grid_staging_bytes(settings.memory_bytes);
+    if (capture_bytes <= gpu_staging_bytes)
       throw std::invalid_argument("Native deep GPU staging exceeds memory budget");
-    capture_bytes -= PathTraceWorkGPU::deep_grid_staging_bytes;
+    capture_bytes -= gpu_staging_bytes;
   }
   if (settings.samples < 0)
     throw std::invalid_argument("Deep sample limit must be nonnegative");
@@ -837,6 +839,7 @@ void PathTrace::reset_deep(const DeepSettings &settings, const BufferParams &par
       settings.volume_shader_evaluation ? settings.error / 2 : settings.error,
       settings.samples ? capture_samples : 0, settings.ids, settings.spill_dir,
       settings.memory_bytes - capture_bytes, output_driver_->deep_camera_records());
+  deep_capture_->gpu_staging_bytes = gpu_staging_bytes;
   deep_capture_->open_diagnostics(output_driver_->deep_diagnostics_path());
   {
     const char *histogram = std::getenv("CYCLES_DEEP_HISTOGRAM");

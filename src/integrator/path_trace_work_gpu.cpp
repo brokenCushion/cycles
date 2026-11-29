@@ -1041,9 +1041,11 @@ void PathTraceWorkGPU::capture_deep_flat(const int num_tiles)
   const size_t lane_bytes = 2 * sizeof(KernelDeepRecord) +
       4 * (sizeof(KernelDeepRecord) + sizeof(KernelDeepRange)) +
       2 * media_count * sizeof(KernelDeepMedium);
-  const int batch_size = int(min(size_t(32768), deep_grid_staging_bytes / (2 * lane_bytes)));
+  const size_t staging_bytes = capture->gpu_staging_bytes ? capture->gpu_staging_bytes :
+                                                            deep_grid_staging_min_bytes;
+  const int batch_size = int(min(size_t(32768), staging_bytes / (2 * lane_bytes)));
   /* Leave 64 KiB for pinned-page rounding of the eight host allocations. */
-  const size_t event_slots = (deep_grid_staging_bytes - 64 * 1024 -
+  const size_t event_slots = (staging_bytes - 64 * 1024 -
       DEEP_FLAT_COUNT_LIMIT * sizeof(KernelDeepDensity) - size_t(batch_size) * lane_bytes) /
       (4 * (sizeof(KernelDeepEvent) + sizeof(KernelDeepDensity)));
   if (event_slots < size_t(capacity)) {
@@ -1210,7 +1212,30 @@ void PathTraceWorkGPU::capture_deep_flat(const int num_tiles)
       fail();
       return;
     }
-    deep_readback_seconds_ += time_dt() - count_start;
+    const double count_seconds = time_dt() - count_start;
+    deep_readback_seconds_ += count_seconds;
+    if (!capture->cost_checked.exchange(true)) {
+      /* Warn early instead of sitting silent: the output pass repeats this
+       * traversal, so one sample of the image costs about twice the count
+       * pass per ray. A slow first batch means the settings or the volume
+       * boundaries need attention long before the sample finishes. */
+      uint64_t evaluations = 0;
+      for (int i = 0; i < count; ++i)
+        evaluations += deep_records_[i].population >> 16;
+      const double pixels = double(capture->width()) * double(capture->height());
+      const double per_sample = 2.0 * count_seconds * pixels / count;
+      const double total = per_sample * capture->samples();
+      if (per_sample > 300.0 || total > 3600.0)
+        LOG_WARNING << "Deep: the first " << count << " camera rays took " << count_seconds
+                    << " s to trace (" << 1000.0 * count_seconds / count << " ms per ray, "
+                    << evaluations / uint64_t(count)
+                    << " volume shader evaluations per ray); deep capture of one sample of the "
+                    << capture->width() << "x" << capture->height() << " image needs at least "
+                    << int(per_sample) << " s on this device, " << int(total / 60.0)
+                    << " min for " << capture->samples()
+                    << " samples. Lower Deep Samples (beauty keeps all its samples), "
+                    << "or raise Volume Step, if this is too slow.";
+    }
     int cursor = 0, next_buffer = 0;
     while (cursor < count) {
       auto &buffer = *deep_batches_[next_buffer];

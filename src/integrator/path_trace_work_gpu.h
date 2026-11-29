@@ -39,13 +39,25 @@ class PathTraceWorkGPU : public PathTraceWork {
                      DEEP_MAX_MEDIA * sizeof(KernelDeepMedium)) +
                     DEEP_MAX_EVENTS * sizeof(KernelDeepEvent) < 2 * 1024 * 1024,
                 "Deep surface GPU staging exceeds its preflight reservation");
-  static constexpr size_t deep_grid_staging_bytes = 32 * 1024 * 1024;
+  /* Volume capture staging scales with the deep memory budget (1/16, at
+   * least 32 MiB, at most 512 MiB). Each output launch can only take the lanes
+   * whose events fit, and a launch lasts as long as its slowest ray, so a
+   * small staging buffer splits a dense volume sample into hundreds of nearly
+   * empty launches (junkshop Volume at 25%: 168 launches and 55 s per sample at
+   * 32 MiB, 13 launches and 4 s at 512 MiB, identical output). */
+  static constexpr size_t deep_grid_staging_min_bytes = 32 * 1024 * 1024;
+  static constexpr size_t deep_grid_staging_max_bytes = 512 * 1024 * 1024;
+  static size_t deep_grid_staging_bytes(const size_t memory_bytes)
+  {
+    return std::min(deep_grid_staging_max_bytes,
+                    std::max(deep_grid_staging_min_bytes, memory_bytes / 16));
+  }
   static_assert(2 * size_t(deep_grid_batch_size) * DEEP_DEFAULT_VOLUME_EVENTS *
                         (sizeof(KernelDeepEvent) + sizeof(KernelDeepDensity)) +
                     2 * size_t(deep_grid_batch_size) * DEEP_DEFAULT_VOLUME_EVENTS / 64 *
                         (sizeof(KernelDeepRecord) + DEEP_MAX_MEDIA * sizeof(KernelDeepMedium)) +
                     DEEP_MAX_VOLUME_EVENTS * (sizeof(KernelDeepEvent) + sizeof(KernelDeepDensity)) <=
-                deep_grid_staging_bytes,
+                deep_grid_staging_min_bytes,
                 "Native deep GPU staging exceeds its preflight reservation");
 #endif
   PathTraceWorkGPU(Device *device,

@@ -248,6 +248,10 @@ class Capture {
   float volume_shader_error = 0; /* Total stated bound; error() is the proven half. */
   bool volume_shader_adaptive = false;
   std::atomic<uint64_t> shader_evaluations{0};
+  /* GPU volume capture staging reserved from the memory budget (0: minimum). */
+  size_t gpu_staging_bytes = 0;
+  /* Set once the first GPU batch has been timed (early cost warning). */
+  std::atomic<bool> cost_checked{false};
   /* Camera samples that took a kernel resource fallback instead of failing
    * (KernelDeepFallback): more events than the event capacity, merged to fit
    * as MoonRay does, volume shader steps coarsened to fit the step and

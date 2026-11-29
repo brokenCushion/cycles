@@ -699,6 +699,8 @@ void CUDADevice::const_copy_to(const char *name, void *host, const size_t size)
     }
   KERNEL_DATA_ARRAY(KernelData, data)
   KERNEL_DATA_ARRAY(IntegratorStateGPU, integrator_state)
+  /* Not in KernelParamsCUDA (see kernel/data_arrays.h); OptiX sets its own. */
+#  define KERNEL_DATA_ARRAY_NOT_CUDA(data_type, data_name)
 #  include "kernel/data_arrays.h"
 #  undef KERNEL_DATA_ARRAY
 }

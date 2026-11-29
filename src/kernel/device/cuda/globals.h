@@ -28,6 +28,7 @@ struct KernelParamsCUDA {
   KernelData data;
 #define KERNEL_DATA_ARRAY(type, name) const type *name;
 #define KERNEL_DATA_ARRAY_WRITABLE(type, name) type *name;
+#define KERNEL_DATA_ARRAY_NOT_CUDA(type, name)
 #include "kernel/data_arrays.h"
 
   /* Integrator state */

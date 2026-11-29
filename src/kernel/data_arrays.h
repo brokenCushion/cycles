@@ -10,6 +10,11 @@
 #ifndef KERNEL_DATA_ARRAY_WRITABLE
 #  define KERNEL_DATA_ARRAY_WRITABLE(type, name) KERNEL_DATA_ARRAY(type, name)
 #endif
+/* Arrays the CUDA (non-OptiX) kernels never read; KernelParamsCUDA leaves
+ * them out so its layout and the beauty kernels stay unchanged. */
+#ifndef KERNEL_DATA_ARRAY_NOT_CUDA
+#  define KERNEL_DATA_ARRAY_NOT_CUDA(type, name) KERNEL_DATA_ARRAY(type, name)
+#endif
 
 /* BVH2, not used for OptiX or Embree. */
 KERNEL_DATA_ARRAY(float4, bvh_nodes)
@@ -88,8 +93,6 @@ KERNEL_DATA_ARRAY(KernelOctreeNode, volume_tree_nodes)
 KERNEL_DATA_ARRAY(KernelOctreeRoot, volume_tree_roots)
 KERNEL_DATA_ARRAY(int, volume_tree_root_ids)
 KERNEL_DATA_ARRAY(float, volume_step_size)
-/* Deep volume boundary search trees (see kernel/deep/volume.h). */
-KERNEL_DATA_ARRAY(float4, deep_volume_bvh)
 
 /* image textures */
 KERNEL_DATA_ARRAY(KernelImageTexture, image_textures)
@@ -98,5 +101,10 @@ KERNEL_DATA_ARRAY_WRITABLE(uint8_t, image_texture_tile_access_state)
 KERNEL_DATA_ARRAY(KernelImageUDIM, image_texture_udims)
 KERNEL_DATA_ARRAY(KernelImageInfo, image_info)
 
+/* Deep volume boundary search trees for CPU and OptiX (kernel/deep/volume.h;
+ * CUDA walks its BVH2 instead). */
+KERNEL_DATA_ARRAY_NOT_CUDA(float4, deep_volume_bvh)
+
 #undef KERNEL_DATA_ARRAY
 #undef KERNEL_DATA_ARRAY_WRITABLE
+#undef KERNEL_DATA_ARRAY_NOT_CUDA

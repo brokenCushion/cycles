@@ -528,7 +528,13 @@ bool OptiXDevice::load_kernels(const uint kernel_features)
 
     create_optix_module(pool, module_options, base_ptx_data, optix_module, base_result);
 #ifdef WITH_CYCLES_DEEP_OPAQUE
-    create_optix_module(pool, module_options, deep_ptx_data, deep_module, deep_result);
+    OptixModuleCompileOptions deep_options = module_options;
+    if (use_osl_volume && !DebugFlags().optix.use_debug) {
+      /* The adaptive extinction shader is expensive to optimize in the deep
+       * raygen module. Use the lighter optimizer for this module only. */
+      deep_options.optLevel = OPTIX_COMPILE_OPTIMIZATION_LEVEL_1;
+    }
+    create_optix_module(pool, deep_options, deep_ptx_data, deep_module, deep_result);
 #endif
     if (use_mnee) {
       create_optix_module(pool, module_options, mnee_ptx_data, mnee_module, mnee_result);

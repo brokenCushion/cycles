@@ -374,8 +374,12 @@ See [support and native texture differences](SUPPORT.md).
 ## Shader-evaluated volume capture
 
 OSL deep volumes use the native extinction shader evaluator on CPU and OptiX.
-OptiX can take several minutes to compile OSL volume kernels on a cold cache.
-Deep preflight warns about the setup time. CPU or SVM shaders start faster.
+OptiX uses faster compilation for the deep capture module in scenes with OSL
+volumes. A cold cache still needs to compile the standard OSL render modules
+and the deep capture module. On an RTX 3080, a 17-by-9 test took about 17 minutes
+from deep preflight to pipeline setup on the first render and about half a
+second on a repeat render with the same OptiX disk cache. Deep preflight warns
+about cold setup. CPU or SVM shaders start faster.
 SVM graphs use shader evaluation only with `--deep-volume-shader-eval` (`use_deep_volume_shader_eval`
 in Blender); otherwise analytic capture is unchanged. Supply numeric deep error.
 `--deep-volume-step` (`deep_volume_step`) caps the world-space voxel step and is

@@ -19,7 +19,7 @@ using namespace ccl::deep;
 static void check(bool value)
 {
   if (!value)
-    throw std::runtime_error("M5 assertion failed");
+    throw std::runtime_error("Deep production test assertion failed");
 }
 template<class F> static void rejects(F f)
 {

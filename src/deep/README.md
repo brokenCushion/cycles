@@ -6,7 +6,7 @@ and [validation policy](../../docs/deep/VALIDATION.md). Deep RGB remains deferre
 
 - [Support matrix](../../docs/deep/SUPPORT.md), [Blender usage](../../docs/deep/BLENDER.md)
   and [Gaffer node](gaffer/README.md).
-- [Approved M8 release record](https://github.com/brokenCushion/cycles/blob/archive/pre-release-2026-11/docs/deep/M8_RELEASE_VALIDATION.md) and
+- [Approved release validation record](https://github.com/brokenCushion/cycles/blob/archive/pre-release-2026-11/docs/deep/M8_RELEASE_VALIDATION.md) and
   [archived historical reports](https://github.com/brokenCushion/cycles/blob/archive/pre-release-2026-11/docs/deep/ARCHIVED_REPORTS.md).
 
 ## Code map
@@ -34,7 +34,7 @@ snapshot_off/on/build). It applies the unchanged policy in the plan.
 `--optix` adds native SVM OptiX matrices, boundaries, fixed landscapes and
 the accepted 65-case SVM identity replay;
 the beauty stage accepts independently matched controls for each GPU backend.
-The qualified Phase 8a OptiX SVM implementation uses its own module, pipeline,
+The OptiX SVM capture implementation uses its own module, pipeline,
 shader table and queue arguments.
 It shares capture/reconstruction with CUDA; beauty's shaders and launch layout
 remain unchanged. Native grids retain double integration; volume bounds use

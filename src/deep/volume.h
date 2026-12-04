@@ -155,11 +155,10 @@ VolumeSimplification simplify_volume_curve(const std::vector<IntervalSample> &so
 /* Reference only: averages sample transmittance, then fits nonoverlapping
  * exponential intervals. Surface steps have front == back. Error is absolute
  * transmittance error at EVERY depth, bounded using log-mixture curvature.
- * A pixel that needs more than max_intervals spans does not fail: as MoonRay
- * does, adjacent volume intervals with the most similar extinction are merged
- * (keeping transmittance at every kept boundary) until it fits, and
- * *budget_merged is set. The error bound does not hold for such a pixel. Only
- * an excess that no merge can remove (surface steps) still throws.
+ * For pixels over max_intervals, merge adjacent volume intervals with the most
+ * similar extinction, preserving transmittance at the remaining boundaries.
+ * Set *budget_merged if a merge was needed. The error bound no longer applies
+ * for that pixel. Throw if the remaining surface steps exceed the budget.
  * Optional streaming reduction adds at most reduction_tolerance absolute curve
  * error, preserves merged-segment endpoint transmittance and never merges
  * surface steps or gaps.

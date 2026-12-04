@@ -41,8 +41,7 @@ ccl_device_inline float4 deep_camera_depth_row(const KernelCamera &camera,
  * use the distance from the ray origin along the ray, as Cycles' own Depth pass
  * uses distance for panoramas (camera_z_depth). It is affine and increasing in
  * t, so volume intervals and surfaces stay ordered. With a lens (depth of field)
- * or spherical stereo the origin is the sampled lens or eye point. MoonRay uses
- * planar -t*ray.dir.z for every camera (pbr/core/DeepBuffer.cc:1201). */
+ * or spherical stereo the origin is the sampled lens or eye point. */
 ccl_device_inline float deep_camera_depth_hit(const KernelCamera &camera,
                                              const ccl_global DecomposedTransform *motion,
                                              const float time,

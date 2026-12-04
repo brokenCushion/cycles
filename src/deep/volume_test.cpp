@@ -237,8 +237,8 @@ int main(int argc, char **argv)
                 << std::setprecision(17) << maximum << '\n';
     }
     {
-      /* Interval budget overflow merges similar neighbouring volume intervals
-       * (as MoonRay does) instead of failing; pixels that fit are unchanged. */
+      /* Merge similar neighboring volume intervals to fit the interval budget.
+       * Pixels already within budget keep their original intervals. */
       auto same = [](const std::vector<IntervalSample> &a, const std::vector<IntervalSample> &b) {
         if (a.size() != b.size()) return false;
         for (size_t i = 0; i < a.size(); ++i)
@@ -471,7 +471,7 @@ int main(int argc, char **argv)
     invalid[0].intervals[0].optical_depth = -1;
     rejects([&] { reconstruct_volume(invalid); });
     {
-      /* Over budget: merged to fit (as MoonRay does), not failed. */
+      /* Merge intervals to fit the budget under partial coverage. */
       bool merged = false;
       const auto one = reconstruct_volume(fixtures[5].samples, 2e-7, 1, 0, SIZE_MAX, &merged);
       check(merged && one.size() == 1, "Partial coverage over budget was not merged");

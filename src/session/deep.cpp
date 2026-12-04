@@ -654,7 +654,7 @@ void validate_deep_scene(Scene *scene, SessionParams &params)
                    scene->params.shadingsystem == SHADINGSYSTEM_SVM,
                "CUDA deep requires native SVM; GPU OSL requires OptiX");
   require_deep(transparent || scene->params.shadingsystem == SHADINGSYSTEM_SVM,
-               "OSL is not supported by the M3 material allowlist");
+               "OSL materials require deep transparent capture");
   require_deep(params.samples > 0 && params.samples <= 4096 && !params.use_sample_subset &&
                    params.pixel_size == 1 && params.time_limit == 0 && !params.use_auto_tile,
                "requires 1..4096 maximum samples, full resolution, no time limit or tiling");
@@ -676,9 +676,8 @@ void validate_deep_scene(Scene *scene, SessionParams &params)
                "requires a finite positive-width nonnegative camera filter");
   const Camera *camera = scene->camera;
   /* Perspective, orthographic and every built-in panoramic projection, with or
-   * without depth of field and stereo eyes (MoonRay places no camera restriction
-   * on deep, pbr/core/DeepBuffer.cc:1201). Panoramic depth is the distance along
-   * the ray (deep_camera_depth_hit). OSL camera scripts are unqualified. */
+   * without depth of field and stereo eyes. Panoramic depth is the distance
+   * along the ray (deep_camera_depth_hit). OSL camera scripts are unqualified. */
   require_deep((camera->get_camera_type() == CAMERA_PERSPECTIVE ||
                 camera->get_camera_type() == CAMERA_ORTHOGRAPHIC ||
                 camera->get_camera_type() == CAMERA_PANORAMA) &&
@@ -801,9 +800,8 @@ void validate_deep_scene(Scene *scene, SessionParams &params)
       /* Blender never deforms a grid's boundary (object transform motion only).
        * Velocity-grid motion blur advects density at each sample's time; its
        * materials are shader-evaluated with beauty's advection (see
-       * deep_velocity_shaders), inside the velocity-padded boundary mesh. As in
-       * MoonRay, deep takes the motion-blurred marcher's segments
-       * (VdbVolume.cc:389 velocity grid). */
+       * deep_velocity_shaders), inside the velocity-padded boundary mesh.
+       * Deep capture records these motion-blurred segments. */
       require_deep(!geometry->has_motion_blur() && geometry->get_used_shaders().size() == 1,
                    "native deep grids require static geometry with one material");
       volume_boundaries.insert(geometry);
@@ -818,9 +816,9 @@ void validate_deep_scene(Scene *scene, SessionParams &params)
                  "point clouds are unsupported by deep capture");
     if (geometry->geometry_type == Geometry::HAIR) {
       /* Every curve shape (Ribbon, round Catmull-Rom, round linear) is an ordinary
-       * surface hit of the native closest-hit chain, as in MoonRay (geom
-       * Curves.h:37-38). With Deep Volume on, curves are recorded by a separate
-       * closest-hit chain and never bound a medium (deep_volume_curves). */
+       * surface hit of the native closest-hit chain. With Deep Volume on,
+       * curves use a separate closest-hit chain and never bound a medium.
+       * See deep_volume_curves. */
       require_deep(params.deep.z_tolerance == 0,
                    "hair requires Surface Depth Tolerance 0 for this layer");
       /* Moving and deforming hair: intersection (motion curve keys), curve
@@ -868,7 +866,7 @@ void validate_deep_scene(Scene *scene, SessionParams &params)
             require_deep(tri.v[j] >= 0 && size_t(tri.v[j]) < mesh->num_verts(),
                          "invalid volume vertex index");
             require_deep(++directed_edges[{tri.v[j], tri.v[(j + 1) % 3]}] == 1,
-                         "M8 volume boundary must be consistently oriented and manifold");
+                         "volume boundary must be consistently oriented and manifold");
           }
           const float3 a = vertices[tri.v[0]], b = vertices[tri.v[1]], c = vertices[tri.v[2]];
           const float3 n = cross(b - a, c - a);

@@ -237,8 +237,8 @@ class Capture {
   bool collect_histogram = false;
   std::string volume_histogram() const;
   /* Distinct pixels whose volume curve needed more than reconstruction_limit()
-   * samples and had similar neighbouring samples merged to fit (as MoonRay
-   * does) instead of failing. Read after export for one warning per render. */
+   * samples and had similar neighboring samples merged to fit.
+   * Read after export for one warning per render. */
   size_t budget_merged_pixels() const
   {
     std::lock_guard<std::mutex> lock(budget_merged_mutex_);
@@ -252,11 +252,9 @@ class Capture {
   size_t gpu_staging_bytes = 0;
   /* Set once the first GPU batch has been timed (early cost warning). */
   std::atomic<bool> cost_checked{false};
-  /* Camera samples that took a kernel resource fallback instead of failing
-   * (KernelDeepFallback): more events than the event capacity, merged to fit
-   * as MoonRay does, volume shader steps coarsened to fit the step and
-   * evaluation limits, or native grid traversal continued in chunks.
-   * Count each accepted sample once and log one warning per kind. */
+  /* Count accepted camera samples once per resource fallback and log one
+   * warning per kind. Fallbacks merge excess events, coarsen volume shader
+   * steps, or continue native grid traversal in chunks. */
   std::atomic<uint64_t> event_merged_samples{0}, step_coarsened_samples{0}, grid_extended_samples{0};
   void record_fallbacks(const unsigned int fallbacks)
   {

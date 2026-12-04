@@ -88,7 +88,7 @@ struct SurfaceImage {
  * Stream overload leaves flush/close to the caller (also enables fault tests). */
 void write_deep_exr(const std::filesystem::path &path, const SurfaceImage &image);
 void write_deep_exr(Imf::OStream &stream, const SurfaceImage &image);
-/* M8 analytic reference output. Metadata/windows come from image (whose surface
+/* Analytic reference output. Metadata/windows come from image (whose surface
  * pixels must be empty). Checks FLOAT curve error at all depths; atomic output.
  * Whole-image fixtures only; renderer/storage integration is a separate gate. */
 void write_volume_exr(const std::filesystem::path &path,

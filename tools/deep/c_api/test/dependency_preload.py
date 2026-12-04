@@ -1,7 +1,7 @@
 """Windows loader preflight in isolated hosts; never replaces installed DLLs.
 
-This is an early Phase 7 probe, not a complete dependency-coexistence test. It
-records whether ccl_init can be reached after preloading a real OIIO dependency.
+The probe checks whether ccl_init can be reached after preloading an OIIO
+dependency. Its scope is limited to that initialization check.
 """
 import argparse, ctypes, hashlib, json, os, subprocess, sys
 from pathlib import Path

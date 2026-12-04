@@ -507,10 +507,9 @@ ccl_device KernelDeepResult deep_volume_object(
   bool previous_back = false, has_previous = false;
   const bool folded = (kernel_data_fetch(object_flag, object) &
                        SD_OBJECT_DEEP_VOLUME_SELF_INTERSECTS) != 0;
-  /* MoonRay starts outside at the far end of the ray. Sum oriented
-   * crossings past the near clip (including past the far clip), then replay
-   * from near to far. Only transitions into/out of positive winding count
-   * as boundaries of the union. Ordinary and open meshes keep their path. */
+  /* Find the near clip's winding by summing oriented crossings beyond it,
+   * including beyond the far clip. On replay from near to far, transitions
+   * into or out of positive winding define the union boundary. */
   bool count_winding = folded;
   int winding = 0;
 #if !defined(__KERNEL_CUDA__) || defined(__KERNEL_OPTIX__)
@@ -610,13 +609,11 @@ ccl_device KernelDeepResult deep_volume_object(
 
 #endif
 
-/* Curves are ordinary surface events (as in MoonRay, geom Curves.h:37-38), never
- * media boundaries, and the all-hit boundary batches below skip them. Follow the
- * native closest-hit transparent chain (the hits and self-skips of the
- * surface-only capture and of beauty's transparent continuation) from the near
- * clip to the first opaque surface or the far clip, and record only its curve
- * hits. An opaque curve becomes the far clip for media and later surfaces; an
- * opaque triangle is left to the boundary traversal, which records it. */
+/* The all-hit media boundary batches skip curves, which emit surface events.
+ * Follow native closest-hit transparent traversal from the near clip to the
+ * first opaque surface or the far clip. Record only curve hits. An opaque curve
+ * becomes the far clip for media and later surfaces. The boundary traversal
+ * records opaque triangles. */
 ccl_device KernelDeepResult deep_volume_curves(KernelGlobals kg,
                                                IntegratorState state,
                                                Ray ray,

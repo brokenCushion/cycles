@@ -459,7 +459,7 @@ int main()
       }
     }
     {
-      /* Stage 1 spill safety: explicit directory, delete-on-close files, lossless
+      /* Spill safety: explicit directory, delete-on-close files, lossless
        * compression round trip, first-error detail and budget numbers. */
       namespace fs = std::filesystem;
       const fs::path root = fs::temp_directory_path() / "cycles_deep_capture_test_spill";

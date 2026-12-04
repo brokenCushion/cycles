@@ -79,19 +79,18 @@ do not replace the accepted default configuration beforehand.
 
 ## CUDA/OptiX raw beauty policy
 
-This supersedes the historical Phase 0 CUDA raw envelope/search policy and
-the uncalibrated 0.1-sigma / 0.1% guesses. Do not revise this policy again.
-CPU stays exact equality and the primary proof, together with unchanged
-beauty-source hashes and kernel resource records. No beauty kernel change.
-CUDA/OptiX pixel beauty qualification is required only for GPU-side changes
-(kernels, GPU scheduling or buffers): Phase 6b if capture changes, 8 and 9.
-Phase 8a applies this same policy independently to CUDA and OptiX, with
-controls from the matching backend; never use CUDA controls for OptiX.
-For host-only phases 1, 3a, 6, 6a, 6b (when capture is unchanged) and 7,
-unchanged beauty-source hashes,
-all 75 common CUDA kernel resource records and CPU exact equality are the
-required proof. Phase 6a is host-only (user decision); its saved CUDA pixel
-comparisons are informational, never a blocker. Do not revisit this scope.
+This policy supersedes the original CUDA envelope search and uncalibrated
+tolerances. Exact CPU beauty equality remains the primary proof, together with
+unchanged beauty-source hashes and kernel resource records. Beauty kernels
+must remain unchanged.
+
+Require GPU pixel beauty qualification only for GPU-side changes to kernels,
+scheduling or buffers. Qualify CUDA and OptiX independently using controls
+from the same backend. For host-only changes that leave capture unchanged,
+require exact CPU beauty equality plus unchanged beauty-source hashes and
+all 75 common CUDA kernel resource records. Saved CUDA pixel comparisons for
+host-only work are informational. Keep the qualification scope and calibrated
+limits fixed.
 
 1. A reproduced state passes unchanged: all checked raw passes match ONE
    unchanged-beauty pool render within 4 FLOAT ULP, with the same sample count.

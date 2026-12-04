@@ -58,8 +58,7 @@ ccl_device_inline bool deep_curve_primitive(const int type)
          base == PRIMITIVE_CURVE_THICK_LINEAR;
 }
 
-/* Deep surface events: static or motion triangles and all curve shapes. Curves
- * are ordinary surface hits, as in MoonRay (geom Curves.h). */
+/* Static or motion triangles and all curve shapes emit deep surface events. */
 ccl_device_inline bool deep_surface_primitive(const int type)
 {
   return (type & ~PRIMITIVE_MOTION) == PRIMITIVE_TRIANGLE || deep_curve_primitive(type);

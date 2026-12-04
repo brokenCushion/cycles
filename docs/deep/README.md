@@ -21,7 +21,7 @@ Both full-resolution landscape production settings are accepted; see
 ## Provenance and future work
 
 - [Original build baseline](BUILD_BASELINE.md).
-- [Approved historical M8 release record](https://github.com/brokenCushion/cycles/blob/archive/pre-release-2026-11/docs/deep/M8_RELEASE_VALIDATION.md).
+- [Approved historical release validation](https://github.com/brokenCushion/cycles/blob/archive/pre-release-2026-11/docs/deep/M8_RELEASE_VALIDATION.md).
 - [Archived development reports](https://github.com/brokenCushion/cycles/blob/archive/pre-release-2026-11/docs/deep/ARCHIVED_REPORTS.md), recoverable from Git history.
 - [Parked OSL AOV side project](https://github.com/brokenCushion/cycles/blob/archive/pre-release-2026-11/docs/plans/OSL_AOV.md), separate from deep output.
 

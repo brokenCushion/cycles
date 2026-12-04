@@ -289,7 +289,7 @@ Frame make_frame(const int width, const int height, const int samples, const boo
   return f;
 }
 
-/* raw: CYCLES_DEEP_SURFACE_REDUCE=0 (the Stage 3 path, the reference). */
+/* The raw reference path uses CYCLES_DEEP_SURFACE_REDUCE=0. */
 std::unique_ptr<Capture> make_capture(const Frame &f, const float error, const bool retain,
                                       const bool adaptive = false, const bool raw = false)
 {

@@ -256,12 +256,10 @@ namespace {
 constexpr double max_interval_tau = 2;
 const double max_interval_alpha = -std::expm1(-max_interval_tau);
 
-/* Interval budget fallback, as MoonRay does for deep volume segments
- * (VolumePixelBuffer::mergeSegments): repeatedly merge the adjacent pair of
- * contiguous volume intervals whose extinction rates differ least until at
- * most `limit` spans remain. A merge keeps the pair's total optical depth, so
- * transmittance at every kept boundary is unchanged; only the shape inside a
- * merged span becomes a single exponential. Surface steps (front == back) and
+/* To fit the interval budget, repeatedly merge the contiguous pair of volume
+ * intervals whose extinction rates differ least until at most `limit` spans
+ * remain. The pair's total optical depth and endpoint transmittance stay fixed.
+ * The merged span becomes a single exponential. Surface steps (front == back) and
  * gaps never merge, and neither does a pair whose alpha would exceed
  * max_interval_alpha (FLOAT representability). With per_object, a span merges
  * only with the next span of the same object (overlapping deep ID curves).

@@ -9,15 +9,11 @@
 
 CCL_NAMESPACE_BEGIN
 
-/* Camera sample event capacity fallback, as MoonRay does for deep volume
- * segments (VolumePixelBuffer::mergeSegments): a sample that records more
- * events than its capacity does not fail. Adjacent contiguous volume events of
- * one object with the most similar extinction rate are merged; a merge keeps
- * the pair's summed optical depth, so transmittance at every kept boundary is
- * unchanged and only the shape inside the merged span becomes a single
- * exponential. Only when no volume pair can merge, the nearest-depth adjacent
- * surface events of one object merge (alpha 1-(1-a)(1-b), nearer depth), like
- * MoonRay's same-ID hard-surface merging but without a depth tolerance.
+/* Merge neighboring events of the same object to fit the camera sample event
+ * budget. Volume pairs with similar extinction keep their total optical depth
+ * and therefore preserve endpoint transmittance. If no volume pair can merge,
+ * merge adjacent surfaces with the smallest depth gap, combining opacity as
+ * 1 - (1 - a) * (1 - b) at the nearer depth.
  *
  * Bounded and deterministic for every backend: no heap, RNG or atomics. An
  * exact repeated most-similar search costs O(capacity) per freed slot, which a
@@ -27,8 +23,8 @@ CCL_NAMESPACE_BEGIN
  * of every mergeable adjacent pair by binary exponent, then compact in
  * runs: all below the exponent bin that reaches `target`, and pairs in that
  * bin, in buffer order, up to `target` in total. The most similar pairs therefore
- * merge first, within a factor of two in the unclamped bins. Like MoonRay,
- * compare each new member against the first extinction rate in the run.
+ * merge first, within a factor of two in the unclamped bins. Compare each new
+ * member against the first extinction rate in the run.
  * Compute rates in FLOAT for selection only; depth and optical depth still
  * use the original doubles.
  *
@@ -180,11 +176,9 @@ ccl_device_inline void deep_merge_store(ccl_global KernelDeepEvent *events,
     density[compact ? companion : index * stride] = span.companion;
 }
 
-/* When a full lane is still writing a smooth run, make room at its tail.
- * MoonRay compares subsequent segments with the first rate in the run and
- * accepts a difference of at most the largest rate divided by its compression
- * resolution (default 10). Use the larger of the two local rates to avoid a
- * distant dense interval setting the tolerance for this pair. */
+/* Make room at the tail of a full lane by comparing the newest segment with
+ * the first extinction rate in the run. Allow differences up to 10% of the
+ * larger of these two rates. */
 ccl_device_inline bool deep_merge_tail(ccl_global KernelDeepEvent *events,
                                        ccl_global KernelDeepDensity *density,
                                        const int stride,

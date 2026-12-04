@@ -28,10 +28,10 @@ Blender preferences.
    events, so a smaller step needs more events. On the layer that sees the smoke,
    set **Max Events** to Custom and raise it (8192 is the maximum) if the log
    warns that camera samples recorded more than the event limit. The render
-   does not stop: as MoonRay does, neighbouring volume events with the most
-   similar density are merged to fit, keeping transmittance at every kept
-   boundary. Merging is slow on GPU (about 3x per affected render), so raising
-   the limit or the step is faster. Shader and grid volumes use at least 4096.
+   continues by merging neighbouring volume events with the most similar
+   density to fit the limit, keeping transmittance at every kept boundary.
+   Merging is slow on GPU (about 3x per affected render), so raising the
+   limit or the step is faster. Shader and grid volumes use at least 4096.
    A larger step is not always faster: adaptive stepping refines where the
    density changes (junkshop smoke: step 0.1 or 0.2 took as long as 0.05 and was
    less accurate).
@@ -92,12 +92,12 @@ keeps the same handedness for the whole shutter. Hair of every shape moves too
 applies. Deep Volume layers support moving cameras, moving, scaled or sheared
 volumes, deforming volume meshes (taken at each camera ray's shutter time, as
 the beauty intersects them) and VDB velocity blur (the density is advected to
-each sample's time exactly as in the beauty; needs a numeric Deep Error). A pixel that needs more volume
-intervals than the reconstruction budget (fast-moving or thick media in strict
-deep) does not stop the render: as MoonRay does, neighbouring intervals with the
-most similar density are merged until it fits, and the log warns how many pixels
-were merged. Transmittance is kept at every remaining boundary. Scaled
-native VDB grids match beauty in both Volume Space modes. With strict deep, moving
+each sample's time exactly as in the beauty; needs a numeric Deep Error). If a
+pixel exceeds the reconstruction interval budget, the renderer merges
+neighbouring intervals with the most similar density until it fits. This can
+happen with fast-moving or thick media in strict mode. The log reports how many
+pixels needed merges. Transmittance is kept at every remaining boundary.
+Scaled native VDB grids match beauty in both Volume Space modes. With strict deep, moving
 surfaces keep about one deep sample per camera sample, so files grow (161 MB at
 960x540 and 626 MB at 1920x1080, 64 samples, on the character test); see
 [Shrinking motion-blurred deep EXRs](#shrinking-motion-blurred-deep-exrs). The
@@ -501,7 +501,6 @@ orthographic cameras is the camera-space Z distance, as before. For panoramic
 cameras it is the distance from the camera along each ray, which matches
 Blender's own Depth pass for panoramas and is what compositors expect there:
 the flat Z distance is zero or negative for anything 90 degrees or more off
-axis. (MoonRay writes flat Z for every camera.) With depth of field the
-distance is measured from the sampled lens point. Pixels outside a fisheye or
+axis. With depth of field the distance is measured from the sampled lens point. Pixels outside a fisheye or
 mirror-ball image circle have no camera ray: the beauty shows them as opaque
 black, the deep image leaves them empty.

@@ -507,8 +507,8 @@ int run_reducer_tests()
       }
       check(std::filesystem::is_empty(spill_root()));
     }
-    /* 8. Adaptive populations: levels from the sample cap in both trees; within
-     * the stated bound of the exact oracle (Stage 1 used population levels). */
+    /* 8. Both adaptive reduction trees use the sample cap to size levels and
+     * agree with the exact oracle within the stated error bound. */
     for (const float error : {0.f, 1e-4f}) {
       const Fixture f = make_fixture(4, 2, 64, error, false, 82 + int(error * 1e4f));
       auto c = make_capture(f, true, false, true);

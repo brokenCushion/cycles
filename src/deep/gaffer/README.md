@@ -26,8 +26,8 @@ files installed on their Python/startup paths before opening the saved graph.
 - **Alpha Threshold:** skips samples at or below the specified effective alpha.
 - **Depth Channel:** Z by default; ZBack can show the other boundary of intervals.
 - **Use Image Color / Color:** unpremultiply RGB by sample alpha when present,
-  otherwise use a fallback color. M4's raw opacity-only EXRs have no RGB; the
-  review's upstream tint nodes supply identification colors.
+  otherwise use a fallback color. The review's upstream tint nodes supply
+  identification colors for opacity-only deep EXRs.
 - **Point Width:** viewport size in pixels. Changing it does not rebuild points.
 - **Max Points:** maximum displayed points, default five million. If more samples
   survive the stride/alpha filters, a deterministic subset is selected across the

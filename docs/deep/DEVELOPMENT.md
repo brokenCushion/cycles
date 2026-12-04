@@ -131,7 +131,7 @@ repository, and do not rewrite paths in historical evidence records.
 
 | Folder | Holds | Used by |
 | --- | --- | --- |
-| `D:\CyclesDeepArchive` | Accepted golden deep references (`deep-references/`) and archived M8/landscape validation outputs (`builds/validation/`). | `golden` in [tools/deep_regression_config.json](https://github.com/brokenCushion/cycles/blob/archive/pre-release-2026-11/tools/deep_regression_config.json); [tools/archive_deep_samples.py](https://github.com/brokenCushion/cycles/blob/archive/pre-release-2026-11/tools/archive_deep_samples.py). Losing it breaks regression replay. |
+| `D:\CyclesDeepArchive` | Accepted golden deep references (`deep-references/`) and archived release and landscape validation outputs (`builds/validation/`). | `golden` in [tools/deep_regression_config.json](https://github.com/brokenCushion/cycles/blob/archive/pre-release-2026-11/tools/deep_regression_config.json); [tools/archive_deep_samples.py](https://github.com/brokenCushion/cycles/blob/archive/pre-release-2026-11/tools/archive_deep_samples.py). Losing it breaks regression replay. |
 | `D:\CyclesDeepScratch` | OptiX 8.0/9.0 SDKs, `regression-tools`, optimization-phase and C API build roots, and published release/evidence packages. Treat it as read-only: use its toolchain, but write new outputs elsewhere. | Build scripts and CMake caches under `D:\temp`; C API records in [builds/validation/c-api](https://github.com/brokenCushion/cycles/tree/archive/pre-release-2026-11/builds/validation/c-api). |
 | `D:\temp\<project>` | Temporary per-task builds, renders and logs (for example `cycles_deep_multilayer`, `cycles_deep_release`, `cycles_c_api`). | New work. Contents can be regenerated, but some reports cite files here as evidence. |
 

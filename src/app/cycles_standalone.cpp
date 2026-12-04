@@ -538,7 +538,7 @@ static void options_parse(const int argc, const char **argv)
       .help("First N accepted camera samples for deep; 0 uses all beauty samples")
       .action([&](auto argv) { parse_int(argv, &options.deep_samples); });
   ap.arg("--deep-transparent", &options.deep_transparent)
-      .help("Enable experimental M4 scalar transparent visibility traversal (CPU SVM/OSL)");
+      .help("Capture experimental deep scalar transparency (CPU SVM/OSL)");
   ap.arg("--deep-volume-shader-eval", &options.deep_volume_shader_eval)
       .help("Opt in to stated-error fixed-step volume extinction evaluation");
   ap.arg("--deep-volume-step %s:STEP")
@@ -548,7 +548,7 @@ static void options_parse(const int argc, const char **argv)
       .help("Experimental CPU/CUDA homogeneous scalar absorption intervals");
   ap.arg("--deep-max-events %d:EVENTS")
       .help(
-          "Maximum intersections per M4 camera sample (1..64, default 16; overflow fails export)")
+          "Maximum intersections per deep camera sample (1..64, default 16; overflow fails export)")
       .action([&](auto argv) { parse_int(argv, &options.deep_max_events); });
   ap.arg("--deep-reduce", &options.deep_reduce)
       .help("Reduce surface samples within --deep-error (strict preserves legacy 0.001 reduction)");
@@ -674,7 +674,7 @@ int main(const int argc, const char **argv)
   try {
     if (!options.deep_output_filepath.empty()) {
       if (!options.session_params.background)
-        throw std::invalid_argument("Deep M3 requires background rendering");
+        throw std::invalid_argument("Deep output requires background rendering");
       const vector<string> paths = {options.filepath,
                                     options.output_filepath,
                                     options.deep_output_filepath,

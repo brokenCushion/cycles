@@ -42,7 +42,7 @@ ccl_status CCL_CALL ccl_has_feature(const char *name, int32_t *supported)
 #ifdef WITH_OSL
     available |= std::strcmp(name, "osl") == 0;
 #endif
-#ifdef WITH_CYCLES_DEEP_OPAQUE
+#ifdef WITH_CYCLES_DEEP
     available |= std::strcmp(name, "deep") == 0;
 #endif
     *supported = available ? 1 : 0;

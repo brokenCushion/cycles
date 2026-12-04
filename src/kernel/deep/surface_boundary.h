@@ -1,4 +1,7 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-FileCopyrightText: 2026 Cycles Deep contributors
+ *
+ * SPDX-License-Identifier: Apache-2.0 */
+
 #pragma once
 #include "kernel/globals.h"
 
@@ -8,10 +11,10 @@ CCL_NAMESPACE_BEGIN
  * visibility traversal must count that boundary once. This is not depth-only
  * merging: disconnected layers and opposite-facing entry/exit hits survive. */
 ccl_device_inline bool deep_same_surface_boundary(KernelGlobals kg,
-                                                   const Intersection &previous,
-                                                   const Intersection &current,
-                                                   const bool previous_backfacing,
-                                                   const bool current_backfacing)
+                                                  const Intersection &previous,
+                                                  const Intersection &current,
+                                                  const bool previous_backfacing,
+                                                  const bool current_backfacing)
 {
   if (previous.object != current.object || previous.prim == current.prim ||
       previous_backfacing != current_backfacing ||
@@ -40,9 +43,7 @@ ccl_device_inline bool deep_same_surface_boundary(KernelGlobals kg,
     return false;
   }
   for (int j = 0; j < 3; ++j) {
-    if (bv[j] != av[0] && bv[j] != av[1] && bv[j] != av[2] &&
-        fabsf(bw[j]) > 8.0f * FLT_EPSILON)
-    {
+    if (bv[j] != av[0] && bv[j] != av[1] && bv[j] != av[2] && fabsf(bw[j]) > 8.0f * FLT_EPSILON) {
       return false;
     }
   }

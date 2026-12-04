@@ -1,4 +1,7 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-FileCopyrightText: 2026 Cycles Deep contributors
+ *
+ * SPDX-License-Identifier: Apache-2.0 */
+
 #pragma once
 
 #include "deep/reconstruction.h"
@@ -12,12 +15,12 @@
 #include <cstdio>
 #include <fstream>
 #include <functional>
-#include <mutex>
 #include <memory>
-#include <unordered_set>
-#include <vector>
+#include <mutex>
 #include <string>
+#include <unordered_set>
 #include <utility>
+#include <vector>
 
 namespace ccl::deep {
 /* Unit-weight camera capture with fixed or independently counted populations.
@@ -29,6 +32,7 @@ namespace ccl::deep {
 class Capture {
   friend struct CaptureTestAccess;
   friend struct ReducerTestAccess;
+
  public:
   Capture(int width,
           int height,
@@ -48,7 +52,10 @@ class Capture {
           bool retain_samples = true);
   ~Capture();
   void open_diagnostics(const std::string &path);
-  bool diagnostics() const { return diagnostics_.is_open(); }
+  bool diagnostics() const
+  {
+    return diagnostics_.is_open();
+  }
   void diagnostic_hit(int x, int y, uint32_t sample, const KernelDeepHit &hit);
   void record(int x, int y, uint32_t sample, float depth, int object = -1);
   /* Only complete records count as accepted camera samples. */
@@ -62,7 +69,9 @@ class Capture {
   void record_events(int x, int y, uint32_t sample, const KernelDeepEvent *events, int count);
   std::vector<SurfaceEvent> events(int x, int y, int sample) const;
   /* Event kind selects local surface alpha or integrated volume optical depth. */
-  VolumeCameraSample volume_sample(int x, int y, int sample,
+  VolumeCameraSample volume_sample(int x,
+                                   int y,
+                                   int sample,
                                    double density_tolerance = volume_density_error) const;
   std::vector<IntervalSample> reconstruct_volume_pixel(int x, int y) const;
   /* Grid-volume spill captures with more than 8 samples reduce each pixel during
@@ -127,11 +136,20 @@ class Capture {
   std::vector<std::pair<uint32_t, std::string>> object_manifest;
   std::vector<std::pair<uint32_t, std::string>> holdout_manifest;
   void set_object_manifest(std::vector<std::pair<uint32_t, std::string>> manifest)
-  { object_manifest = std::move(manifest); ids_ = true; }
-  bool ids() const { return ids_; }
-  float error() const { return error_setting_; }
+  {
+    object_manifest = std::move(manifest);
+    ids_ = true;
+  }
+  bool ids() const
+  {
+    return ids_;
+  }
+  float error() const
+  {
+    return error_setting_;
+  }
   float z_tolerance = 0;
-  bool compact = false; /* Compact output size; affects only the EXR writer. */
+  bool compact = false;               /* Compact output size; affects only the EXR writer. */
   bool retain_for_validation = false; /* Same-capture companion export, disk only. */
   bool volume() const
   {
@@ -147,7 +165,10 @@ class Capture {
   {
     return volume_row_sample_limit_;
   }
-  int volume_export_workers() const { return volume_export_workers_; }
+  int volume_export_workers() const
+  {
+    return volume_export_workers_;
+  }
   /* Four times tighter curvature tolerance can require twice as many pieces.
    * This limit also drives scanline working-memory preflight. */
   static constexpr size_t volume_interval_limit = 4096;
@@ -189,7 +210,10 @@ class Capture {
   {
     return samples_;
   }
-  int sample_limit() const { return sample_limit_; }
+  int sample_limit() const
+  {
+    return sample_limit_;
+  }
   /* Successful stdio transfers, including index page rereads.
    * These are logical file I/O bytes, not physical disk traffic through OS caches.
    * file_bytes is the logical index plus the stored (possibly compressed) event
@@ -255,15 +279,19 @@ class Capture {
   /* Count accepted camera samples once per resource fallback and log one
    * warning per kind. Fallbacks merge excess events, coarsen volume shader
    * steps, or continue native grid traversal in chunks. */
-  std::atomic<uint64_t> event_merged_samples{0}, step_coarsened_samples{0}, grid_extended_samples{0};
+  std::atomic<uint64_t> event_merged_samples{0}, step_coarsened_samples{0},
+      grid_extended_samples{0};
   void record_fallbacks(const unsigned int fallbacks)
   {
-    if (fallbacks & DEEP_FALLBACK_MERGED)
+    if (fallbacks & DEEP_FALLBACK_MERGED) {
       event_merged_samples.fetch_add(1, std::memory_order_relaxed);
-    if (fallbacks & DEEP_FALLBACK_COARSENED)
+    }
+    if (fallbacks & DEEP_FALLBACK_COARSENED) {
       step_coarsened_samples.fetch_add(1, std::memory_order_relaxed);
-    if (fallbacks & DEEP_FALLBACK_GRID_EXTENDED)
+    }
+    if (fallbacks & DEEP_FALLBACK_GRID_EXTENDED) {
       grid_extended_samples.fetch_add(1, std::memory_order_relaxed);
+    }
   }
   float volume_step_min = 0, volume_step_max = 0;
   /* Sequential Y-down export: prepare on the caller thread before parallel
@@ -358,8 +386,9 @@ class Capture {
     }
     void close()
     {
-      if (file)
+      if (file) {
         std::fclose(file);
+      }
       file = nullptr;
       std::vector<unsigned char>().swap(pending);
     }
@@ -403,24 +432,33 @@ class Capture {
   void flush_page(Band &band, SpillPage &page) const;
   void load_stream(Band &band, SpillStream &stream, int first_y, int rows) const;
   void rebucket(Band &band) const;
-  FILE *open_spill_file(const char *kind, uint64_t sparse_bytes, bool &sparse,
+  FILE *open_spill_file(const char *kind,
+                        uint64_t sparse_bytes,
+                        bool &sparse,
                         std::string &path) const;
   /* Stream I/O under the band mutex; bytes count toward the band's statistics. */
   void append(Band &band, SpillStream &stream, const void *data, size_t bytes) const;
   void flush_stream(Band &band, SpillStream &stream) const;
   /* Decodes one stored block at `offset` (raw <= event_page_bytes) into
    * `destination`; returns the next block's file offset. */
-  uint64_t read_block(Band &band, SpillStream &stream, uint64_t offset,
-                      unsigned char *destination, size_t &raw) const;
+  uint64_t read_block(Band &band,
+                      SpillStream &stream,
+                      uint64_t offset,
+                      unsigned char *destination,
+                      size_t &raw) const;
   /* Records stored stream bytes; throws when free space falls below the reserve. */
   void spill_written(uint64_t bytes) const;
   size_t count_ = 0;
   std::atomic<size_t> completed_{0};
   size_t stride_ = 0, capacity_ = 0;
   size_t record_index(size_t pixel, uint32_t sample) const;
-  void read_record(size_t index, KernelDeepResult &result, KernelDeepEvent *events,
+  void read_record(size_t index,
+                   KernelDeepResult &result,
+                   KernelDeepEvent *events,
                    KernelDeepDensity *density = nullptr) const;
-  void store_record(size_t index, const KernelDeepResult &result, const KernelDeepEvent *events,
+  void store_record(size_t index,
+                    const KernelDeepResult &result,
+                    const KernelDeepEvent *events,
                     const KernelDeepDensity *density);
   /* Online volume reduction (see reducing()). */
   class VolumePolicy;
@@ -432,23 +470,37 @@ class Capture {
   size_t node_limit_ = 0; /* Test override of reconstruction_limit() for nodes. */
   /* New reducer with this RAM share and ledger step (before any sample). */
   void make_reducer(size_t ram, double step);
-  VolumeCameraSample build_volume_sample(uint64_t sample, const KernelDeepResult &result,
+  VolumeCameraSample build_volume_sample(uint64_t sample,
+                                         const KernelDeepResult &result,
                                          const KernelDeepEvent *record,
                                          const KernelDeepDensity *density,
                                          double density_tolerance,
                                          ExportStatistics *statistics) const;
   std::vector<IntervalSample> fit_volume(std::vector<VolumeCameraSample> samples,
-                                         double tolerance, size_t limit, double reduction,
-                                         size_t bytes, int x, int y,
+                                         double tolerance,
+                                         size_t limit,
+                                         double reduction,
+                                         size_t bytes,
+                                         int x,
+                                         int y,
                                          ExportStatistics *statistics) const;
-  VolumeCameraSample combine_volume(VolumeCameraSample left, VolumeCameraSample right,
-                                    size_t levels, int x, int y,
+  VolumeCameraSample combine_volume(VolumeCameraSample left,
+                                    VolumeCameraSample right,
+                                    size_t levels,
+                                    int x,
+                                    int y,
                                     ExportStatistics *statistics) const;
-  void record_reduced(size_t pixel, uint32_t sample, const KernelDeepResult &result,
-                      const KernelDeepEvent *events, const KernelDeepDensity *density);
+  void record_reduced(size_t pixel,
+                      uint32_t sample,
+                      const KernelDeepResult &result,
+                      const KernelDeepEvent *events,
+                      const KernelDeepDensity *density);
   /* The online-reducer part of record_reduced (no raw spill). */
-  void reduce_record(size_t pixel, uint32_t sample, const KernelDeepResult &result,
-                     const KernelDeepEvent *events, const KernelDeepDensity *density);
+  void reduce_record(size_t pixel,
+                     uint32_t sample,
+                     const KernelDeepResult &result,
+                     const KernelDeepEvent *events,
+                     const KernelDeepDensity *density);
   /* Export decode scratch for a compressed stream of `raw_bytes`: one batch of
    * stored blocks (up to 32 x 64 KiB) and up to 8 decoder contexts, about
    * 2.8 MiB for streams of 32 blocks or more; 0 for raw streams. */
@@ -465,7 +517,13 @@ class Capture {
   mutable std::atomic<int> error_{0};
   std::atomic<KernelDeepError> failure_{DEEP_ERROR_NONE};
   enum Error {
-    NONE = 0, OUT_OF_RANGE, DUPLICATE, INVALID_DEPTH, UNSUPPORTED_STATE, IO_ERROR, SPILL_SPACE,
+    NONE = 0,
+    OUT_OF_RANGE,
+    DUPLICATE,
+    INVALID_DEPTH,
+    UNSUPPORTED_STATE,
+    IO_ERROR,
+    SPILL_SPACE,
     REDUCTION
   };
   mutable std::mutex error_mutex_;

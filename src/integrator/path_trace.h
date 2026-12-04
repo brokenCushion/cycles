@@ -103,7 +103,7 @@ class PathTrace {
 
   /* Sets output driver for render buffer output. */
   void set_output_driver(unique_ptr<OutputDriver> driver);
-#ifdef WITH_CYCLES_DEEP_OPAQUE
+#ifdef WITH_CYCLES_DEEP
   void reset_deep(const DeepSettings &settings, const BufferParams &params,
                   int samples, bool adaptive);
   void write_deep_output();
@@ -281,7 +281,7 @@ class PathTrace {
 
   /* Output driver to write render buffer to. */
   unique_ptr<OutputDriver> output_driver_;
-#ifdef WITH_CYCLES_DEEP_OPAQUE
+#ifdef WITH_CYCLES_DEEP
   unique_ptr<deep::Capture> deep_capture_;
   bool deep_written_ = false;
 #endif

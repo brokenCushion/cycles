@@ -57,7 +57,7 @@ int main(int argc, char **argv)
   int32_t supported = -1;
   CHECK(ccl_has_feature("cpu", &supported) == CCL_SUCCESS && supported == 1);
   /* Phase 8 adds the optional implementation; core builds must still report false. */
-#ifdef WITH_CYCLES_DEEP_OPAQUE
+#ifdef WITH_CYCLES_DEEP
   CHECK(ccl_has_feature("deep", &supported) == CCL_SUCCESS && supported == 1);
 #else
   CHECK(ccl_has_feature("deep", &supported) == CCL_SUCCESS && supported == 0);

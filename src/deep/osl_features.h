@@ -1,7 +1,10 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-FileCopyrightText: 2026 Cycles Deep contributors
+ *
+ * SPDX-License-Identifier: Apache-2.0 */
+
 #pragma once
-#include <sstream>
 #include <set>
+#include <sstream>
 #include <string>
 
 namespace ccl::deep {
@@ -15,7 +18,9 @@ struct OSLFeatures {
   bool loop = false;
   void merge(const OSLFeatures &other)
   {
-    if (!other.unsupported.empty()) unsupported = other.unsupported;
+    if (!other.unsupported.empty()) {
+      unsupported = other.unsupported;
+    }
     components += other.components;
     muls += other.muls;
     adds += other.adds;
@@ -32,8 +37,13 @@ inline OSLFeatures osl_features(const std::string &bytecode)
     std::istringstream tokens(line);
     std::string op, type, name;
     tokens >> op;
-    if (op.empty() || op[0] == '#') continue;
-    if (op == "code") { code = true; continue; }
+    if (op.empty() || op[0] == '#') {
+      continue;
+    }
+    if (op == "code") {
+      code = true;
+      continue;
+    }
     if (!code) {
       tokens >> type;
       if (type == "closure") {
@@ -42,21 +52,34 @@ inline OSLFeatures osl_features(const std::string &bytecode)
       }
       continue;
     }
-    if (op == "trace" || op == "getmessage" || op == "setmessage" || op.rfind("pointcloud_", 0) == 0)
+    if (op == "trace" || op == "getmessage" || op == "setmessage" ||
+        op.rfind("pointcloud_", 0) == 0)
+    {
       result.unsupported = op;
+    }
     /* functioncall marks an INLINED region (e.g. stdosl clamp); it does not
      * repeat it. Repetition is represented by the loop operations below. */
-    if (op == "for" || op == "while" || op == "dowhile") result.loop = true;
+    if (op == "for" || op == "while" || op == "dowhile") {
+      result.loop = true;
+    }
     tokens >> name;
-    if (op == "closure") ++result.components;
+    if (op == "closure") {
+      ++result.components;
+    }
     if (closures.count(name)) {
-      if (op == "mul") ++result.muls;
-      if (op == "add") ++result.adds;
-      if (op != "closure" && op != "mul" && op != "add" && op != "assign" &&
-          op != "aassign" && op != "aref")
+      if (op == "mul") {
+        ++result.muls;
+      }
+      if (op == "add") {
+        ++result.adds;
+      }
+      if (op != "closure" && op != "mul" && op != "add" && op != "assign" && op != "aassign" &&
+          op != "aref")
+      {
         result.unsupported = "unbounded closure operation " + op;
+      }
     }
   }
   return result;
 }
-}
+}  // namespace ccl::deep

@@ -1,12 +1,15 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-FileCopyrightText: 2026 Cycles Deep contributors
+ *
+ * SPDX-License-Identifier: Apache-2.0 */
+
 #pragma once
 
 #include "util/defines.h"
 #include <cstddef>
-#include <vector>
+#include <cstdint>
 #include <string>
 #include <utility>
-#include <cstdint>
+#include <vector>
 
 CCL_NAMESPACE_BEGIN
 
@@ -18,16 +21,16 @@ struct DeepSettings {
   /* Derived by scene preflight; not a host-facing rendering mode. */
   bool volume_grid = false;
   bool volume_shader_eval = false; /* Explicit SVM opt-in; OSL volumes select it automatically. */
-  float volume_step = 0; /* World units; 0 requires a grid-derived step. */
+  float volume_step = 0;           /* World units; 0 requires a grid-derived step. */
   bool volume_shader_evaluation = false; /* Derived, affects only deep capture. */
   bool volume_shader_fixed_step = false; /* Diagnostic reference only. */
   float volume_step_min = 0, volume_step_max = 0;
-  float error = 1e-3f; /* 0 = strict, preserving legacy payload and headers. */
+  float error = 1e-3f;       /* 0 = strict, preserving legacy payload and headers. */
   float z_tolerance = 1e-4f; /* Relative surface depth span; strict forces zero. */
   std::vector<std::pair<uint32_t, std::string>> object_manifest;
   std::vector<std::pair<uint32_t, std::string>> holdout_manifest;
   bool ids = false; /* Optional per-sample object identity; never a flat pass. */
-  int samples = 0; /* 0 = all accepted beauty samples; otherwise their first N. */
+  int samples = 0;  /* 0 = all accepted beauty samples; otherwise their first N. */
   int max_events = 16;
   size_t memory_bytes = size_t(64) * 1024 * 1024;
   /* Capture spill directory (temporary delete-on-close files); empty uses

@@ -1,4 +1,7 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-FileCopyrightText: 2026 Cycles Deep contributors
+ *
+ * SPDX-License-Identifier: Apache-2.0 */
+
 #include "deep/reducer.h"
 #include <algorithm>
 #include <cerrno>
@@ -22,22 +25,24 @@ void seek(FILE *file, const uint64_t offset, const std::string &path)
 #else
   const int result = fseeko(file, off_t(offset), SEEK_SET);
 #endif
-  if (result != 0)
+  if (result != 0) {
     throw ReducerIoError("Deep node stream seek failed (errno " + std::to_string(errno) +
-                             "), offset " + std::to_string(offset) + ", file " + path);
+                         "), offset " + std::to_string(offset) + ", file " + path);
+  }
 }
 [[noreturn]] void io_failure(const char *operation, const std::string &path, const size_t bytes)
 {
   const int code = errno;
-  throw ReducerIoError(std::string(operation) + " failed (errno " + std::to_string(code) +
-                           "), " + std::to_string(bytes) + " bytes, file " + path);
+  throw ReducerIoError(std::string(operation) + " failed (errno " + std::to_string(code) + "), " +
+                       std::to_string(bytes) + " bytes, file " + path);
 }
 }  // namespace
 
 PixelReducer::Band::~Band()
 {
-  if (file)
+  if (file) {
     std::fclose(file);
+  }
 }
 
 PixelReducer::Codec::~Codec()
@@ -57,32 +62,42 @@ PixelReducer::PixelReducer(const int width,
                            const int compression,
                            ReducerIo io,
                            ReducerPolicy &policy)
-    : width_(width), height_(height), rows_per_band_(rows_per_band), samples_(samples),
-      ram_limit_(ram_limit), step_error_(step_error), compression_(compression),
-      io_(std::move(io)), policy_(policy)
+    : width_(width),
+      height_(height),
+      rows_per_band_(rows_per_band),
+      samples_(samples),
+      ram_limit_(ram_limit),
+      step_error_(step_error),
+      compression_(compression),
+      io_(std::move(io)),
+      policy_(policy)
 {
   if (width <= 0 || height <= 0 || rows_per_band <= 0 || samples == 0 ||
       samples > (uint32_t(1) << 31))
+  {
     throw std::invalid_argument("Invalid deep reducer dimensions: " + std::to_string(width) + "x" +
                                 std::to_string(height) + ", " + std::to_string(rows_per_band) +
                                 " rows per band, " + std::to_string(samples) + " samples");
+  }
 #ifndef WITH_CYCLES_DEEP_ZSTD
   compression_ = 0;
 #endif
   const size_t pixels = size_t(width) * size_t(height);
   const uint64_t fixed = fixed_bytes(width, height);
   /* Pixel state is resident; payloads must keep at least as much room. */
-  if (fixed > ram_limit / 2)
+  if (fixed > ram_limit / 2) {
     throw std::invalid_argument(
         "Deep reducer pixel state exceeds its memory share: " + std::to_string(fixed) +
         " bytes for " + std::to_string(pixels) + " pixels, share " + std::to_string(ram_limit) +
         " bytes (deep_memory_mb/8); increase --deep-memory-mb");
+  }
   fixed_bytes_ = fixed;
   evict_threshold_.store(int64_t(ram_limit));
   pixels_.resize(pixels);
   stripes_ = std::make_unique<std::mutex[]>(stripe_count);
-  for (int y = 0; y < height; y += rows_per_band)
+  for (int y = 0; y < height; y += rows_per_band) {
     bands_.push_back(std::make_unique<Band>());
+  }
   charge(int64_t(fixed));
 }
 
@@ -134,17 +149,18 @@ void PixelReducer::release_codec(std::unique_ptr<Codec> codec) const
 void PixelReducer::insert(const size_t pixel, Pixel &p, Node node)
 {
   if (p.count == p.capacity) {
-    if (p.capacity == std::numeric_limits<uint16_t>::max())
+    if (p.capacity == std::numeric_limits<uint16_t>::max()) {
       throw std::runtime_error("Deep reducer pixel node table is full (65535 nodes) at pixel " +
                                std::to_string(pixel % size_t(width_)) + "," +
                                std::to_string(pixel / size_t(width_)) + ", " +
                                std::to_string(p.accepted) + " samples accepted");
-    const uint16_t capacity = uint16_t(
-        std::min<uint32_t>(std::numeric_limits<uint16_t>::max(),
-                           p.capacity ? 2u * p.capacity : 4u));
+    }
+    const uint16_t capacity = uint16_t(std::min<uint32_t>(std::numeric_limits<uint16_t>::max(),
+                                                          p.capacity ? 2u * p.capacity : 4u));
     auto nodes = std::make_unique<Node[]>(capacity);
-    for (uint16_t i = 0; i < p.count; ++i)
+    for (uint16_t i = 0; i < p.count; ++i) {
       nodes[i] = std::move(p.nodes[i]);
+    }
     const int64_t grown = int64_t(capacity - p.capacity) * int64_t(sizeof(Node));
     charge(grown);
     table_bytes_ += uint64_t(grown);
@@ -164,7 +180,9 @@ PixelReducer::Node PixelReducer::take(Pixel &pixel, const uint16_t index)
 
 /* Reads an evicted node; the caller holds the pixel's stripe or runs alone.
  * Only the file read holds the band lock; decoding runs outside it. */
-void PixelReducer::load(const size_t pixel, Node &node, std::vector<unsigned char> &destination) const
+void PixelReducer::load(const size_t pixel,
+                        Node &node,
+                        std::vector<unsigned char> &destination) const
 {
   Band &b = band(pixel);
   destination.resize(node.raw);
@@ -175,48 +193,56 @@ void PixelReducer::load(const size_t pixel, Node &node, std::vector<unsigned cha
       const std::lock_guard<std::mutex> lock(b.mutex);
       seek(b.file, node.offset, b.path);
       uint32_t header[2];
-      if (std::fread(header, 1, sizeof(header), b.file) != sizeof(header))
+      if (std::fread(header, 1, sizeof(header), b.file) != sizeof(header)) {
         io_failure("Deep node header read", b.path, sizeof(header));
-      if (header[0] != node.raw || header[1] != node.stored)
-        throw std::runtime_error("Corrupt deep node header in " + b.path + " at offset " +
-                                 std::to_string(node.offset) + ": raw " +
-                                 std::to_string(header[0]) + "/" + std::to_string(node.raw) +
-                                 ", stored " + std::to_string(header[1]) + "/" +
-                                 std::to_string(node.stored) + " bytes");
+      }
+      if (header[0] != node.raw || header[1] != node.stored) {
+        throw std::runtime_error(
+            "Corrupt deep node header in " + b.path + " at offset " + std::to_string(node.offset) +
+            ": raw " + std::to_string(header[0]) + "/" + std::to_string(node.raw) + ", stored " +
+            std::to_string(header[1]) + "/" + std::to_string(node.stored) + " bytes");
+      }
       if (!compressed) {
-        if (node.raw && std::fread(destination.data(), 1, node.raw, b.file) != node.raw)
+        if (node.raw && std::fread(destination.data(), 1, node.raw, b.file) != node.raw) {
           io_failure("Deep node read", b.path, node.raw);
+        }
       }
       else {
         codec->buffer.resize(std::max<size_t>(codec->buffer.size(), node.stored));
-        if (std::fread(codec->buffer.data(), 1, node.stored, b.file) != node.stored)
+        if (std::fread(codec->buffer.data(), 1, node.stored, b.file) != node.stored) {
           io_failure("Deep node read", b.path, node.stored);
+        }
       }
     }
     if (compressed) {
 #ifdef WITH_CYCLES_DEEP_ZSTD
-      if (!codec->decompressor && !(codec->decompressor = ZSTD_createDCtx()))
+      if (!codec->decompressor && !(codec->decompressor = ZSTD_createDCtx())) {
         throw std::runtime_error("Cannot create deep node decompressor");
+      }
       const size_t decoded = ZSTD_decompressDCtx(static_cast<ZSTD_DCtx *>(codec->decompressor),
-                                                 destination.data(), node.raw,
-                                                 codec->buffer.data(), node.stored);
-      if (ZSTD_isError(decoded) || decoded != node.raw)
+                                                 destination.data(),
+                                                 node.raw,
+                                                 codec->buffer.data(),
+                                                 node.stored);
+      if (ZSTD_isError(decoded) || decoded != node.raw) {
         throw std::runtime_error("Corrupt deep node frame in " + b.path + " at offset " +
-                                 std::to_string(node.offset) + " (" +
-                                 std::to_string(node.stored) + " stored, " +
-                                 std::to_string(node.raw) + " raw bytes)");
+                                 std::to_string(node.offset) + " (" + std::to_string(node.stored) +
+                                 " stored, " + std::to_string(node.raw) + " raw bytes)");
+      }
 #else
       throw std::runtime_error("Compressed deep node stream without zstd support: " + b.path);
 #endif
     }
   }
   catch (...) {
-    if (codec)
+    if (codec) {
       release_codec(std::move(codec));
+    }
     throw;
   }
-  if (codec)
+  if (codec) {
     release_codec(std::move(codec));
+  }
   read_bytes_ += 8 + node.stored;
 }
 
@@ -228,12 +254,16 @@ void PixelReducer::evict_node(const size_t pixel, Node &node, Codec &codec)
   size_t stored = node.raw;
 #ifdef WITH_CYCLES_DEEP_ZSTD
   if (compression_ && node.raw >= 64) {
-    if (!codec.compressor && !(codec.compressor = ZSTD_createCCtx()))
+    if (!codec.compressor && !(codec.compressor = ZSTD_createCCtx())) {
       throw std::runtime_error("Cannot create deep node compressor");
+    }
     codec.buffer.resize(std::max(codec.buffer.size(), ZSTD_compressBound(node.raw)));
     const size_t n = ZSTD_compressCCtx(static_cast<ZSTD_CCtx *>(codec.compressor),
-                                       codec.buffer.data(), codec.buffer.size(), node.ram.get(),
-                                       node.raw, compression_);
+                                       codec.buffer.data(),
+                                       codec.buffer.size(),
+                                       node.ram.get(),
+                                       node.raw,
+                                       compression_);
     if (!ZSTD_isError(n) && n < node.raw) {
       stored = n;
       data = codec.buffer.data();
@@ -246,12 +276,15 @@ void PixelReducer::evict_node(const size_t pixel, Node &node, Codec &codec)
   uint64_t total;
   {
     const std::lock_guard<std::mutex> lock(b.mutex);
-    if (!b.file)
+    if (!b.file) {
       b.file = io_.open(b.path);
+    }
     seek(b.file, b.file_bytes, b.path);
     if (std::fwrite(header, 1, sizeof(header), b.file) != sizeof(header) ||
         (stored && std::fwrite(data, 1, stored, b.file) != stored))
+    {
       io_failure("Deep node write", b.path, sizeof(header) + stored);
+    }
     node.offset = b.file_bytes;
     node.stored = uint32_t(stored);
     b.file_bytes += sizeof(header) + stored;
@@ -267,8 +300,9 @@ void PixelReducer::evict_node(const size_t pixel, Node &node, Codec &codec)
   charge(-int64_t(node.raw + node_overhead));
   ++evicted_;
   /* May throw a free-space error after the record is safely written. */
-  if (io_.written)
+  if (io_.written) {
     io_.written(sizeof(header) + stored);
+  }
 }
 
 void PixelReducer::add(const size_t pixel,
@@ -276,44 +310,51 @@ void PixelReducer::add(const size_t pixel,
                        std::vector<unsigned char> leaf,
                        const double leaf_error)
 {
-  if (pixel >= pixels_.size() || sample >= samples_)
+  if (pixel >= pixels_.size() || sample >= samples_) {
     throw std::out_of_range("Deep reducer sample outside capture bounds: pixel index " +
                             std::to_string(pixel) + " of " + std::to_string(pixels_.size()) +
                             ", sample " + std::to_string(sample) + " of " +
                             std::to_string(samples_));
-  if (leaf.size() > std::numeric_limits<uint32_t>::max())
-    throw std::runtime_error("Deep reducer node payload too large: " +
-                             std::to_string(leaf.size()) + " bytes at pixel " +
-                             std::to_string(pixel % size_t(width_)) + "," +
-                             std::to_string(pixel / size_t(width_)));
+  }
+  if (leaf.size() > std::numeric_limits<uint32_t>::max()) {
+    throw std::runtime_error(
+        "Deep reducer node payload too large: " + std::to_string(leaf.size()) +
+        " bytes at pixel " + std::to_string(pixel % size_t(width_)) + "," +
+        std::to_string(pixel / size_t(width_)));
+  }
   {
     const std::lock_guard<std::mutex> lock(stripe(pixel));
     Pixel &p = pixels_[pixel];
-    for (uint16_t i = 0; i < p.count; ++i)
-      if (p.nodes[i].key.covers(sample))
+    for (uint16_t i = 0; i < p.count; ++i) {
+      if (p.nodes[i].key.covers(sample)) {
         throw DuplicateSample("pixel " + std::to_string(pixel % size_t(width_)) + "," +
                               std::to_string(pixel / size_t(width_)) + ", sample " +
                               std::to_string(sample));
+      }
+    }
     Node current;
     current.key = {sample, 0};
     current.error = leaf_error;
     current.raw = uint32_t(leaf.size());
     current.ram = std::make_unique<unsigned char[]>(std::max<size_t>(1, leaf.size()));
-    if (!leaf.empty())
+    if (!leaf.empty()) {
       std::memcpy(current.ram.get(), leaf.data(), leaf.size());
+    }
     charge(int64_t(current.raw + node_overhead));
     std::vector<unsigned char>().swap(leaf);
     std::vector<unsigned char> loaded;
     while (true) {
       const NodeKey sibling{current.key.k ^ 1u, current.key.level};
       uint16_t index = p.count;
-      for (uint16_t i = 0; i < p.count; ++i)
+      for (uint16_t i = 0; i < p.count; ++i) {
         if (p.nodes[i].key.k == sibling.k && p.nodes[i].key.level == sibling.level) {
           index = i;
           break;
         }
-      if (index == p.count)
+      }
+      if (index == p.count) {
         break;
+      }
       Node other = take(p, index);
       const unsigned char *other_data = other.ram.get();
       if (!other_data) {
@@ -330,22 +371,23 @@ void PixelReducer::add(const size_t pixel,
       const NodeKey parent{current.key.k >> 1, current.key.level + 1};
       const auto start = std::chrono::steady_clock::now();
       std::vector<unsigned char> merged =
-          other_left ? policy_.combine(pixel, parent, other_data, other.raw, current.ram.get(),
-                                       current.raw) :
-                       policy_.combine(pixel, parent, current.ram.get(), current.raw,
-                                       other_data, other.raw);
+          other_left ? policy_.combine(
+                           pixel, parent, other_data, other.raw, current.ram.get(), current.raw) :
+                       policy_.combine(
+                           pixel, parent, current.ram.get(), current.raw, other_data, other.raw);
       merge_ns_ += uint64_t(std::chrono::duration_cast<std::chrono::nanoseconds>(
                                 std::chrono::steady_clock::now() - start)
                                 .count());
       ++merges_;
-      if (merged.size() > std::numeric_limits<uint32_t>::max())
-        throw std::runtime_error("Deep reducer node payload too large: " +
-                                 std::to_string(merged.size()) + " bytes at pixel " +
-                                 std::to_string(pixel % size_t(width_)) + "," +
-                                 std::to_string(pixel / size_t(width_)) + ", level " +
-                                 std::to_string(parent.level));
-      if (other.ram)
+      if (merged.size() > std::numeric_limits<uint32_t>::max()) {
+        throw std::runtime_error(
+            "Deep reducer node payload too large: " + std::to_string(merged.size()) +
+            " bytes at pixel " + std::to_string(pixel % size_t(width_)) + "," +
+            std::to_string(pixel / size_t(width_)) + ", level " + std::to_string(parent.level));
+      }
+      if (other.ram) {
         charge(-int64_t(other.raw + node_overhead));
+      }
       charge(-int64_t(current.raw + node_overhead));
       Node parent_node;
       parent_node.key = parent;
@@ -353,8 +395,9 @@ void PixelReducer::add(const size_t pixel,
       parent_node.error = std::max(current.error, other.error) + step_error_;
       parent_node.raw = uint32_t(merged.size());
       parent_node.ram = std::make_unique<unsigned char[]>(std::max<size_t>(1, merged.size()));
-      if (!merged.empty())
+      if (!merged.empty()) {
         std::memcpy(parent_node.ram.get(), merged.data(), merged.size());
+      }
       charge(int64_t(parent_node.raw + node_overhead));
       current = std::move(parent_node);
     }
@@ -366,8 +409,9 @@ void PixelReducer::add(const size_t pixel,
 
 void PixelReducer::finish_pixel(size_t)
 {
-  if (ram_.load() <= int64_t(ram_limit_))
+  if (ram_.load() <= int64_t(ram_limit_)) {
     return;
+  }
   evict();
 }
 
@@ -376,8 +420,9 @@ void PixelReducer::finish_pixel(size_t)
 void PixelReducer::check_tables() const
 {
   const uint64_t tables = table_bytes_.load();
-  if (fixed_bytes_ + tables <= ram_limit_)
+  if (fixed_bytes_ + tables <= ram_limit_) {
     return;
+  }
   throw std::runtime_error(
       "Deep reducer resident node tables exceed its memory share: " + std::to_string(tables) +
       " table bytes + " + std::to_string(fixed_bytes_) + " pixel state bytes > share " +
@@ -393,16 +438,18 @@ void PixelReducer::evict()
   const int64_t limit = int64_t(ram_limit_), cap = limit + limit / 4;
   std::unique_lock<std::mutex> lock(evict_mutex_);
   if (!sweeping_) {
-    if (ram_.load() <= evict_threshold_.load())
+    if (ram_.load() <= evict_threshold_.load()) {
       return;
+    }
     sweeping_ = true;
     sweep_target_ = limit / 2;
     sweep_first_ = evict_band_;
     sweep_next_.store(0);
     ++sweeps_;
   }
-  else if (ram_.load() <= cap)
+  else if (ram_.load() <= cap) {
     return;
+  }
   ++sweepers_;
   const int64_t target = sweep_target_;
   lock.unlock();
@@ -438,8 +485,9 @@ void PixelReducer::evict()
                              std::chrono::steady_clock::now() - start)
                              .count());
   }
-  if (error)
+  if (error) {
     std::rethrow_exception(error);
+  }
 }
 
 /* Claims whole bands from the running sweep until RAM reaches the target. */
@@ -449,8 +497,9 @@ void PixelReducer::sweep(const int64_t target)
   std::unique_ptr<Codec> codec = acquire_codec();
   const size_t n = bands_.size();
   try {
-    for (size_t i; ram_.load() > target && (i = sweep_next_.fetch_add(1)) < n;)
+    for (size_t i; ram_.load() > target && (i = sweep_next_.fetch_add(1)) < n;) {
       evict_band((sweep_first_ + i) % n, target, *codec);
+    }
   }
   catch (...) {
     release_codec(std::move(codec));
@@ -468,12 +517,15 @@ void PixelReducer::evict_band(const size_t index, const int64_t target, Codec &c
   const size_t last = std::min(pixels_.size(), first + size_t(rows_per_band_) * size_t(width_));
   for (size_t p = first; p < last && ram_.load() > target; ++p) {
     std::unique_lock<std::mutex> pixel_lock(stripe(p), std::try_to_lock);
-    if (!pixel_lock.owns_lock())
+    if (!pixel_lock.owns_lock()) {
       continue;
+    }
     Pixel &px = pixels_[p];
-    for (uint16_t i = 0; i < px.count; ++i)
-      if (px.nodes[i].ram)
+    for (uint16_t i = 0; i < px.count; ++i) {
+      if (px.nodes[i].ram) {
         evict_node(p, px.nodes[i], codec);
+      }
+    }
   }
 }
 
@@ -482,12 +534,14 @@ void PixelReducer::reserve(const uint64_t bytes)
   /* Single-threaded export: one serial sweep over every band. */
   const std::lock_guard<std::mutex> lock(evict_mutex_);
   const int64_t target = int64_t(ram_limit_) - int64_t(std::min<uint64_t>(bytes, ram_limit_));
-  if (ram_.load() <= target)
+  if (ram_.load() <= target) {
     return;
+  }
   std::unique_ptr<Codec> codec = acquire_codec();
   try {
-    for (size_t i = 0; i < bands_.size() && ram_.load() > target; ++i)
+    for (size_t i = 0; i < bands_.size() && ram_.load() > target; ++i) {
       evict_band((evict_band_ + i) % bands_.size(), target, *codec);
+    }
   }
   catch (...) {
     release_codec(std::move(codec));
@@ -500,8 +554,9 @@ void PixelReducer::compact_band(const size_t index, const std::function<bool()> 
 {
   Band &b = *bands_[index];
   const uint64_t dead = b.file_bytes - b.live_bytes;
-  if (!b.file || dead == 0 || dead <= std::max<uint64_t>(b.live_bytes, compaction_threshold_))
+  if (!b.file || dead == 0 || dead <= std::max<uint64_t>(b.live_bytes, compaction_threshold_)) {
     return;
+  }
   /* Copy live records in pixel order (no recompression); apply new offsets
    * only after the new stream is complete, so cancellation keeps the old one. */
   std::string path;
@@ -513,8 +568,9 @@ void PixelReducer::compact_band(const size_t index, const std::function<bool()> 
   const size_t last = std::min(pixels_.size(), first + size_t(rows_per_band_) * size_t(width_));
   /* The new file counts toward live spill until it replaces the old one. */
   const auto give_back = [&](const uint64_t bytes) {
-    if (bytes && io_.released)
+    if (bytes && io_.released) {
       io_.released(bytes);
+    }
   };
   try {
     for (size_t pixel = first; pixel < last; ++pixel) {
@@ -526,32 +582,38 @@ void PixelReducer::compact_band(const size_t index, const std::function<bool()> 
       Pixel &px = pixels_[pixel];
       for (uint16_t i = 0; i < px.count; ++i) {
         Node &node = px.nodes[i];
-        if (node.ram)
+        if (node.ram) {
           continue;
+        }
         const size_t bytes = 8 + node.stored;
         buffer.resize(bytes);
         seek(b.file, node.offset, b.path);
-        if (std::fread(buffer.data(), 1, bytes, b.file) != bytes)
+        if (std::fread(buffer.data(), 1, bytes, b.file) != bytes) {
           io_failure("Deep node compaction read", b.path, bytes);
-        if (std::fwrite(buffer.data(), 1, bytes, file) != bytes)
+        }
+        if (std::fwrite(buffer.data(), 1, bytes, file) != bytes) {
           io_failure("Deep node compaction write", path, bytes);
+        }
         read_bytes_ += bytes;
         moved.emplace_back(&node, offset);
         offset += bytes;
-        if (io_.written)
+        if (io_.written) {
           io_.written(bytes);
+        }
       }
     }
-    if (std::fflush(file))
+    if (std::fflush(file)) {
       io_failure("Deep node compaction flush", path, 0);
+    }
   }
   catch (...) {
     std::fclose(file);
     give_back(offset);
     throw;
   }
-  for (auto &[node, position] : moved)
+  for (auto &[node, position] : moved) {
     node->offset = position;
+  }
   std::fclose(b.file);
   const uint64_t old_bytes = b.file_bytes;
   b.file = file;
@@ -571,8 +633,9 @@ void PixelReducer::compact(const std::function<bool()> &cancelled)
   for (size_t i = 0; i < bands_.size(); ++i) {
     const Band &b = *bands_[i];
     const uint64_t dead = b.file_bytes - b.live_bytes;
-    if (b.file && dead && dead > std::max<uint64_t>(b.live_bytes, compaction_threshold_))
+    if (b.file && dead && dead > std::max<uint64_t>(b.live_bytes, compaction_threshold_)) {
       todo.push_back(i);
+    }
   }
   if (!todo.empty()) {
     /* One band per thread (bands own disjoint pixels and files). The caller's
@@ -581,52 +644,62 @@ void PixelReducer::compact(const std::function<bool()> &cancelled)
     std::mutex cancel_mutex, error_mutex;
     std::atomic<bool> stop{false};
     const auto stopped = [&] {
-      if (stop.load())
+      if (stop.load()) {
         return true;
-      if (!cancelled)
+      }
+      if (!cancelled) {
         return false;
+      }
       const std::lock_guard<std::mutex> lock(cancel_mutex);
-      if (cancelled())
+      if (cancelled()) {
         stop.store(true);
+      }
       return stop.load();
     };
     std::atomic<size_t> next{0};
     std::exception_ptr error;
     const auto work = [&] {
       try {
-        for (size_t i; !stopped() && (i = next.fetch_add(1)) < todo.size();)
+        for (size_t i; !stopped() && (i = next.fetch_add(1)) < todo.size();) {
           compact_band(todo[i], stopped);
+        }
       }
       catch (...) {
         stop.store(true);
         const std::lock_guard<std::mutex> lock(error_mutex);
-        if (!error)
+        if (!error) {
           error = std::current_exception();
+        }
       }
     };
     const unsigned threads = unsigned(std::min<size_t>(
         todo.size(), std::max(1u, std::min(8u, std::thread::hardware_concurrency()))));
     std::vector<std::thread> helpers;
     try {
-      for (unsigned t = 1; t < threads; ++t)
+      for (unsigned t = 1; t < threads; ++t) {
         helpers.emplace_back(work);
+      }
     }
     catch (...) {
       /* Fewer helpers: the caller still compacts every band. */
     }
     work();
-    for (std::thread &thread : helpers)
+    for (std::thread &thread : helpers) {
       thread.join();
+    }
     compact_ns_ += uint64_t(std::chrono::duration_cast<std::chrono::nanoseconds>(
                                 std::chrono::steady_clock::now() - start)
                                 .count());
-    if (error)
+    if (error) {
       std::rethrow_exception(error);
-    if (stop.load())
+    }
+    if (stop.load()) {
       return;
+    }
   }
-  if (ram_.load() > int64_t(ram_limit_))
+  if (ram_.load() > int64_t(ram_limit_)) {
     evict();
+  }
 }
 
 uint32_t PixelReducer::accepted(const size_t pixel) const
@@ -639,24 +712,30 @@ bool PixelReducer::complete(const size_t pixel, const uint32_t population) const
 {
   const std::lock_guard<std::mutex> lock(stripe(pixel));
   const Pixel &p = pixels_.at(pixel);
-  if (population == 0 || p.accepted != population)
+  if (population == 0 || p.accepted != population) {
     return false;
+  }
   unsigned expected = 0;
-  for (uint32_t v = population; v; v &= v - 1)
+  for (uint32_t v = population; v; v &= v - 1) {
     ++expected;
-  if (p.count != expected)
+  }
+  if (p.count != expected) {
     return false;
+  }
   /* Binary decomposition: blocks of decreasing size from sample 0. */
   uint64_t start = 0;
   for (int level = 31; level >= 0; --level) {
-    if (!(population >> level & 1u))
+    if (!(population >> level & 1u)) {
       continue;
+    }
     const NodeKey key{uint32_t(start >> level), uint32_t(level)};
     bool found = false;
-    for (uint16_t i = 0; i < p.count && !found; ++i)
+    for (uint16_t i = 0; i < p.count && !found; ++i) {
       found = p.nodes[i].key.k == key.k && p.nodes[i].key.level == key.level;
-    if (!found)
+    }
+    if (!found) {
       return false;
+    }
     start += uint64_t(1) << level;
   }
   return true;
@@ -668,9 +747,11 @@ uint64_t PixelReducer::staging_bytes(const size_t first, const size_t count) con
   for (size_t pixel = first; pixel < first + count; ++pixel) {
     const std::lock_guard<std::mutex> lock(stripe(pixel));
     const Pixel &p = pixels_.at(pixel);
-    for (uint16_t i = 0; i < p.count; ++i)
-      if (!p.nodes[i].ram)
+    for (uint16_t i = 0; i < p.count; ++i) {
+      if (!p.nodes[i].ram) {
         bytes += p.nodes[i].raw + node_overhead;
+      }
+    }
   }
   return bytes;
 }
@@ -681,9 +762,11 @@ void PixelReducer::stage(const size_t first, const size_t count)
   std::vector<std::pair<uint64_t, std::pair<size_t, Node *>>> pending;
   for (size_t pixel = first; pixel < first + count; ++pixel) {
     Pixel &p = pixels_.at(pixel);
-    for (uint16_t i = 0; i < p.count; ++i)
-      if (!p.nodes[i].ram)
+    for (uint16_t i = 0; i < p.count; ++i) {
+      if (!p.nodes[i].ram) {
         pending.push_back({p.nodes[i].offset, {pixel, &p.nodes[i]}});
+      }
+    }
   }
   std::sort(pending.begin(), pending.end(), [&](const auto &a, const auto &b) {
     const size_t ba = a.second.first / size_t(width_) / size_t(rows_per_band_);
@@ -695,8 +778,9 @@ void PixelReducer::stage(const size_t first, const size_t count)
     Node &node = *item.second.second;
     load(item.second.first, node, buffer);
     node.ram = std::make_unique<unsigned char[]>(std::max<size_t>(1, node.raw));
-    if (node.raw)
+    if (node.raw) {
       std::memcpy(node.ram.get(), buffer.data(), node.raw);
+    }
     charge(int64_t(node.raw + node_overhead));
     Band &b = band(item.second.first);
     const std::lock_guard<std::mutex> lock(b.mutex);
@@ -711,8 +795,9 @@ void PixelReducer::release(const size_t first, const size_t count)
     Pixel &p = pixels_.at(pixel);
     for (uint16_t i = 0; i < p.count; ++i) {
       Node &node = p.nodes[i];
-      if (node.ram)
+      if (node.ram) {
         charge(-int64_t(node.raw + node_overhead));
+      }
       else {
         Band &b = band(pixel);
         const std::lock_guard<std::mutex> band_lock(b.mutex);
@@ -733,29 +818,36 @@ void PixelReducer::export_nodes(const size_t pixel,
   const std::lock_guard<std::mutex> lock(stripe(pixel));
   const Pixel &p = pixels_.at(pixel);
   out.clear();
-  if (scratch.size() < p.count)
+  if (scratch.size() < p.count) {
     scratch.resize(p.count);
+  }
   for (uint16_t i = 0; i < p.count; ++i) {
     Node &node = p.nodes[i];
     std::vector<unsigned char> &copy = scratch[i];
-    if (node.ram)
+    if (node.ram) {
       copy.assign(node.ram.get(), node.ram.get() + node.raw);
-    else
+    }
+    else {
       load(pixel, node, copy);
+    }
     out.push_back({node.key, node.error, nullptr, node.raw});
   }
-  for (uint16_t i = 0; i < p.count; ++i)
+  for (uint16_t i = 0; i < p.count; ++i) {
     out[i].payload = scratch[i].data();
+  }
   /* Ascending first sample; disjoint aligned ranges sort uniquely. */
   std::vector<size_t> order(out.size());
-  for (size_t i = 0; i < order.size(); ++i)
+  for (size_t i = 0; i < order.size(); ++i) {
     order[i] = i;
-  std::sort(order.begin(), order.end(),
-            [&](size_t a, size_t b) { return out[a].key.first() < out[b].key.first(); });
+  }
+  std::sort(order.begin(), order.end(), [&](size_t a, size_t b) {
+    return out[a].key.first() < out[b].key.first();
+  });
   std::vector<ExportNode> sorted;
   sorted.reserve(out.size());
-  for (const size_t i : order)
+  for (const size_t i : order) {
     sorted.push_back(out[i]);
+  }
   out.swap(sorted);
 }
 
@@ -765,8 +857,9 @@ uint64_t PixelReducer::live_bytes() const
   for (size_t pixel = 0; pixel < pixels_.size(); ++pixel) {
     const std::lock_guard<std::mutex> lock(stripe(pixel));
     const Pixel &p = pixels_[pixel];
-    for (uint16_t i = 0; i < p.count; ++i)
+    for (uint16_t i = 0; i < p.count; ++i) {
       bytes += p.nodes[i].raw;
+    }
   }
   return bytes;
 }
@@ -846,9 +939,10 @@ struct Reader {
   size_t bytes, at = 0;
   template<typename T> T get()
   {
-    if (bytes - at < sizeof(T))
+    if (bytes - at < sizeof(T)) {
       throw std::runtime_error("Corrupt deep surface node payload (truncated at byte " +
                                std::to_string(at) + " of " + std::to_string(bytes) + ")");
+    }
     T value;
     std::memcpy(&value, data + at, sizeof(T));
     at += sizeof(T);
@@ -857,13 +951,18 @@ struct Reader {
 };
 
 /* Group key order of reconstruct(): depth, then object with IDs. */
-int surface_key(const float depth_a, const int32_t object_a, const float depth_b,
-                const int32_t object_b, const bool ids)
+int surface_key(const float depth_a,
+                const int32_t object_a,
+                const float depth_b,
+                const int32_t object_b,
+                const bool ids)
 {
-  if (depth_a != depth_b)
+  if (depth_a != depth_b) {
     return depth_a < depth_b ? -1 : 1;
-  if (ids && object_a != object_b)
+  }
+  if (ids && object_a != object_b) {
     return object_a < object_b ? -1 : 1;
+  }
   return 0;
 }
 
@@ -885,7 +984,8 @@ void read_event(Reader &in, SurfaceEventRecord &e)
 }
 
 /* Folds every sample of a raw payload (starting after its tag). */
-void fold_raw(SurfaceAccumulator::State &state, Reader &in,
+void fold_raw(SurfaceAccumulator::State &state,
+              Reader &in,
               const SurfaceAccumulatorSettings &settings,
               SurfaceAccumulatorStatistics *statistics)
 {
@@ -893,11 +993,13 @@ void fold_raw(SurfaceAccumulator::State &state, Reader &in,
   std::vector<SurfaceEventRecord> events;
   for (uint32_t s = 0; s < samples; ++s) {
     const uint32_t n = in.get<uint32_t>();
-    if (n > (in.bytes - in.at) / surface_event_bytes)
+    if (n > (in.bytes - in.at) / surface_event_bytes) {
       throw std::runtime_error("Corrupt deep surface node payload (event count)");
+    }
     events.resize(n);
-    for (auto &e : events)
+    for (auto &e : events) {
       read_event(in, e);
+    }
     SurfaceAccumulator::fold(state, events.data(), events.size(), settings, statistics);
   }
 }
@@ -921,8 +1023,9 @@ void reduce_capacity(SurfaceAccumulator::State &state,
                      SurfaceAccumulatorStatistics *statistics)
 {
   if (!(settings.budget > 0)) {
-    if (statistics)
+    if (statistics) {
       ++statistics->overflow_folds;
+    }
     return;
   }
   auto &p = state.points;
@@ -936,8 +1039,9 @@ void reduce_capacity(SurfaceAccumulator::State &state,
     double best_cost = std::numeric_limits<double>::infinity(), best_err = 0;
     for (size_t k = 0; k + 1 < p.size(); ++k) {
       const auto &a = p[k], &b = p[k + 1];
-      if (!mergeable(a, b))
+      if (!mergeable(a, b)) {
         continue;
+      }
       const double left = std::abs((k ? p[k - 1].value : count) - a.value);
       const double right = std::abs(a.value - b.value);
       const bool depth = settings.z_tolerance > 0 &&
@@ -945,9 +1049,10 @@ void reduce_capacity(SurfaceAccumulator::State &state,
                              settings.z_tolerance * double(a.depth);
       const double cost = (depth ? right : std::min(left, right)) + slack;
       const double err = a.err + b.err + cost;
-      if (err > allowance || (best_depth && !depth) ||
-          (best_depth == depth && cost >= best_cost))
+      if (err > allowance || (best_depth && !depth) || (best_depth == depth && cost >= best_cost))
+      {
         continue;
+      }
       best = k;
       best_depth = depth;
       best_cost = cost;
@@ -955,8 +1060,9 @@ void reduce_capacity(SurfaceAccumulator::State &state,
       remove_left = !depth && left <= right;
     }
     if (best == p.size()) {
-      if (statistics)
+      if (statistics) {
         ++statistics->overflow_folds;
+      }
       break;
     }
     auto &a = p[best];
@@ -974,27 +1080,32 @@ void reduce_capacity(SurfaceAccumulator::State &state,
       p.erase(p.begin() + best + 1);
     }
     state.merged = true;
-    if (statistics)
+    if (statistics) {
       ++(best_depth ? statistics->depth_merges : statistics->capacity_merges);
+    }
   }
 }
 }  // namespace
 
-std::vector<unsigned char> SurfaceAccumulator::encode_sample(std::vector<SurfaceEventRecord> events,
-                                                             const bool ids)
+std::vector<unsigned char> SurfaceAccumulator::encode_sample(
+    std::vector<SurfaceEventRecord> events, const bool ids)
 {
-  events.erase(std::remove_if(events.begin(), events.end(),
+  events.erase(std::remove_if(events.begin(),
+                              events.end(),
                               [](const SurfaceEventRecord &e) { return !(e.alpha > 0); }),
                events.end());
   /* reconstruct() multiplies one sample's factors in (depth, object with IDs,
    * alpha) order; equal keys have equal factors. */
   std::sort(events.begin(), events.end(), [ids](const auto &a, const auto &b) {
-    if (const int c = surface_key(a.depth, a.object, b.depth, b.object, ids))
+    if (const int c = surface_key(a.depth, a.object, b.depth, b.object, ids)) {
       return c < 0;
-    if (a.alpha != b.alpha)
+    }
+    if (a.alpha != b.alpha) {
       return a.alpha < b.alpha;
-    if (a.object != b.object)
+    }
+    if (a.object != b.object) {
       return a.object < b.object;
+    }
     return a.facing < b.facing;
   });
   std::vector<unsigned char> out;
@@ -1012,7 +1123,9 @@ std::vector<unsigned char> SurfaceAccumulator::encode_sample(std::vector<Surface
   return out;
 }
 
-void SurfaceAccumulator::fold(State &state, const SurfaceEventRecord *events, const size_t n,
+void SurfaceAccumulator::fold(State &state,
+                              const SurfaceEventRecord *events,
+                              const size_t n,
                               const SurfaceAccumulatorSettings &settings,
                               SurfaceAccumulatorStatistics *statistics)
 {
@@ -1030,8 +1143,8 @@ void SurfaceAccumulator::fold(State &state, const SurfaceEventRecord *events, co
   while (i < in.size() || e < n) {
     const int c = i == in.size() ? -1 :
                   e == n         ? 1 :
-                                   surface_key(events[e].depth, events[e].object, in[i].depth,
-                                               in[i].object, ids);
+                                   surface_key(
+                               events[e].depth, events[e].object, in[i].depth, in[i].object, ids);
     Breakpoint b;
     if (c >= 0) {
       b = in[i++];
@@ -1044,25 +1157,29 @@ void SurfaceAccumulator::fold(State &state, const SurfaceEventRecord *events, co
       b.facing = events[e].facing;
       b.value = prior_value;
       b.correction = prior_correction;
-      if (state.merged)
+      if (state.merged) {
         b.err = std::max(out.empty() ? 0.0 : out.back().err, i < in.size() ? in[i].err : 0.0);
+      }
     }
-    if (c <= 0)
-      for (const float depth = b.depth; e < n && surface_key(events[e].depth, events[e].object,
-                                                              depth, b.object, ids) == 0;
+    if (c <= 0) {
+      for (const float depth = b.depth;
+           e < n && surface_key(events[e].depth, events[e].object, depth, b.object, ids) == 0;
            ++e)
       {
         t *= 1.0 - double(events[e].alpha);
-        if (events[e].object != b.object || events[e].facing != b.facing)
+        if (events[e].object != b.object || events[e].facing != b.facing) {
           b.mixed = true;
+        }
       }
+    }
     kahan_add(b, t);
     out.push_back(b);
   }
   state.points.swap(out);
   ++state.count;
-  if (state.points.size() > settings.capacity)
+  if (state.points.size() > settings.capacity) {
     reduce_capacity(state, settings, statistics);
+  }
   if (statistics) {
     ++statistics->folded;
     statistics->raise(statistics->max_breakpoints, uint64_t(state.points.size()));
@@ -1093,10 +1210,11 @@ std::vector<unsigned char> SurfaceAccumulator::encode_state(const State &state)
   return out;
 }
 
-SurfaceAccumulator::State SurfaceAccumulator::decode_state(const unsigned char *data,
-                                                           const size_t bytes,
-                                                           const SurfaceAccumulatorSettings &settings,
-                                                           SurfaceAccumulatorStatistics *statistics)
+SurfaceAccumulator::State SurfaceAccumulator::decode_state(
+    const unsigned char *data,
+    const size_t bytes,
+    const SurfaceAccumulatorSettings &settings,
+    SurfaceAccumulatorStatistics *statistics)
 {
   Reader in{data, bytes};
   State state;
@@ -1109,8 +1227,9 @@ SurfaceAccumulator::State SurfaceAccumulator::decode_state(const unsigned char *
     state.count = in.get<uint32_t>();
     const uint32_t k = in.get<uint32_t>();
     const size_t stride = surface_point_bytes + (state.merged ? surface_ledger_bytes : 0);
-    if (k > (bytes - in.at) / stride)
+    if (k > (bytes - in.at) / stride) {
       throw std::runtime_error("Corrupt deep surface node payload (breakpoint count)");
+    }
     state.points.resize(k);
     for (auto &b : state.points) {
       b.depth = in.get<float>();
@@ -1127,10 +1246,13 @@ SurfaceAccumulator::State SurfaceAccumulator::decode_state(const unsigned char *
       }
     }
   }
-  else
-    throw std::runtime_error("Corrupt deep surface node payload (tag " + std::to_string(tag) + ")");
-  if (in.at != bytes)
+  else {
+    throw std::runtime_error("Corrupt deep surface node payload (tag " + std::to_string(tag) +
+                             ")");
+  }
+  if (in.at != bytes) {
     throw std::runtime_error("Corrupt deep surface node payload (trailing bytes)");
+  }
   return state;
 }
 
@@ -1142,19 +1264,22 @@ std::vector<unsigned char> SurfaceAccumulator::combine(const NodeKey &parent,
                                                        const SurfaceAccumulatorSettings &settings,
                                                        SurfaceAccumulatorStatistics *statistics)
 {
-  if (!right_bytes || right[0] != surface_raw)
+  if (!right_bytes || right[0] != surface_raw) {
     throw std::runtime_error("Deep surface right sibling is not a raw sample node");
+  }
   if (parent.k == 0) {
     /* Prefix: fold the right sibling's samples in sample order. */
     State state = decode_state(left, left_bytes, settings, statistics);
     Reader in{right, right_bytes, 1};
     fold_raw(state, in, settings, statistics);
-    if (in.at != right_bytes)
+    if (in.at != right_bytes) {
       throw std::runtime_error("Corrupt deep surface node payload (trailing bytes)");
+    }
     return encode_state(state);
   }
-  if (!left_bytes || left[0] != surface_raw || left_bytes < 5 || right_bytes < 5)
+  if (!left_bytes || left[0] != surface_raw || left_bytes < 5 || right_bytes < 5) {
     throw std::runtime_error("Deep surface non-prefix node is not raw");
+  }
   Reader l{left, left_bytes, 1}, r{right, right_bytes, 1};
   const uint32_t samples = l.get<uint32_t>() + r.get<uint32_t>();
   std::vector<unsigned char> out;
@@ -1175,8 +1300,9 @@ std::vector<SurfaceSample> SurfaceAccumulator::curve(const State &state, const b
   double before = double(state.count);
   for (size_t i = 0; i < state.points.size() && before > 0.0; ++i) {
     const Breakpoint &b = state.points[i];
-    if (ids && b.object < 0)
+    if (ids && b.object < 0) {
       throw std::invalid_argument("Deep ID surface lacks an object index");
+    }
     double after = b.value;
     if (after > before) {
       /* Only rounding-sized increases may be clamped. */
@@ -1186,8 +1312,10 @@ std::vector<SurfaceSample> SurfaceAccumulator::curve(const State &state, const b
       after = before;
     }
     if (after < before) {
-      result.push_back({double(b.depth), 1.0 - after / before,
-                        ids ? b.object : (b.mixed ? -1 : b.object), b.mixed ? 0 : b.facing});
+      result.push_back({double(b.depth),
+                        1.0 - after / before,
+                        ids ? b.object : (b.mixed ? -1 : b.object),
+                        b.mixed ? 0 : b.facing});
     }
     before = after;
   }
@@ -1200,35 +1328,44 @@ SurfaceAccumulator::Result SurfaceAccumulator::finish(
     const SurfaceAccumulatorSettings &settings,
     SurfaceAccumulatorStatistics *statistics)
 {
-  if (nodes.empty())
+  if (nodes.empty()) {
     throw std::runtime_error("Deep surface pixel has no accumulated samples");
+  }
   State state = decode_state(nodes[0].first, nodes[0].second, settings, statistics);
   for (size_t i = 1; i < nodes.size(); ++i) {
-    if (!nodes[i].second || nodes[i].first[0] != surface_raw)
+    if (!nodes[i].second || nodes[i].first[0] != surface_raw) {
       throw std::runtime_error("Deep surface trailing node is not a raw sample node");
+    }
     Reader in{nodes[i].first, nodes[i].second, 1};
     fold_raw(state, in, settings, statistics);
   }
-  if (state.count != population)
+  if (state.count != population) {
     throw std::runtime_error("Deep surface accumulator folded " + std::to_string(state.count) +
                              " camera samples, population " + std::to_string(population));
+  }
   Result result;
   result.count = state.count;
   result.breakpoints = state.points.size();
   double err = 0;
-  for (const auto &b : state.points)
+  for (const auto &b : state.points) {
     err = std::max(err, b.err);
+  }
   result.ledger = err / double(state.count);
   if (result.ledger > settings.budget * (1 + 1e-9)) {
     char text[256];
-    std::snprintf(text, sizeof(text),
+    std::snprintf(text,
+                  sizeof(text),
                   "Deep surface accumulator ledger exceeds its allowance: %.6g > %.6g "
                   "(max err %.6g over %u samples)",
-                  result.ledger, settings.budget, err, unsigned(state.count));
+                  result.ledger,
+                  settings.budget,
+                  err,
+                  unsigned(state.count));
     throw std::runtime_error(text);
   }
-  if (statistics)
+  if (statistics) {
     statistics->raise(statistics->max_ledger, result.ledger);
+  }
   result.samples = curve(state, settings.ids);
   return result;
 }

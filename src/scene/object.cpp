@@ -739,7 +739,7 @@ void ObjectManager::device_update_object_transform(UpdateObjectTransformState *s
   if (ob->use_holdout) {
     flag |= SD_OBJECT_HOLDOUT_MASK;
   }
-#ifdef WITH_CYCLES_DEEP_OPAQUE
+#ifdef WITH_CYCLES_DEEP
   if (ob->deep_volume_self_intersects)
     flag |= SD_OBJECT_DEEP_VOLUME_SELF_INTERSECTS;
 #endif
@@ -768,7 +768,7 @@ void ObjectManager::device_update_object_transform(UpdateObjectTransformState *s
 
 void ObjectManager::device_update_prim_offsets(Device *device, DeviceScene *dscene, Scene *scene)
 {
-#ifdef WITH_CYCLES_DEEP_OPAQUE
+#ifdef WITH_CYCLES_DEEP
   (void)device;
 #else
   if (!scene->integrator->get_use_light_tree()) {
@@ -817,7 +817,7 @@ void ObjectManager::device_update_deep_volume_trees(DeviceScene *dscene, Scene *
   const size_t num_objects = scene->objects.size();
   vector<float4> tree(num_objects ? num_objects : 1,
                       make_float4(__int_as_float(-1), 0.0f, 0.0f, 0.0f));
-#ifdef WITH_CYCLES_DEEP_OPAQUE
+#ifdef WITH_CYCLES_DEEP
   map<const Geometry *, int> roots;
   for (Object *ob : scene->objects) {
     Geometry *geom = ob->get_geometry();

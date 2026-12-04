@@ -138,7 +138,7 @@ if(BUILD_TESTING)
     add_test(NAME cycles_c_rendering COMMAND cycles_c_rendering ${CMAKE_INSTALL_PREFIX}
       ${CMAKE_SOURCE_DIR} ${CMAKE_CURRENT_BINARY_DIR}/rendering-tests CPU)
     set_tests_properties(cycles_c_rendering PROPERTIES TIMEOUT 300)
-    if(WITH_CYCLES_DEEP_OPAQUE)
+    if(WITH_CYCLES_DEEP)
       add_executable(cycles_c_deep test/deep.cpp)
       target_include_directories(cycles_c_deep PRIVATE ..)
       target_link_libraries(cycles_c_deep PRIVATE cycles_c ${LIB} cycles_deep_exr)

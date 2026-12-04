@@ -1,4 +1,7 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-FileCopyrightText: 2026 Cycles Deep contributors
+ *
+ * SPDX-License-Identifier: Apache-2.0 */
+
 #include "dispatch_table.h"
 #include <cstring>
 
@@ -11,6 +14,8 @@ cycles_c_private_get_table(uint32_t major, uint32_t minor, uint32_t bytes, const
   };
   if (major != 1 || minor != 7 || bytes != sizeof(table) || !signature ||
       std::strcmp(signature, CCL_TABLE_SIGNATURE) != 0)
+  {
     return nullptr;
+  }
   return &table;
 }

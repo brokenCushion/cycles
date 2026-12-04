@@ -77,7 +77,7 @@ if(WITH_CYCLES_STANDALONE)
     oiio_output_driver.h
   )
 
-  if(WITH_CYCLES_DEEP_OPAQUE)
+  if(WITH_CYCLES_DEEP)
     list(APPEND SRC deep_output.cpp deep_output.h)
   endif()
 
@@ -96,11 +96,11 @@ if(WITH_CYCLES_STANDALONE)
   unset(SRC)
 
   target_link_libraries(cycles PRIVATE ${LIB})
-  if(WITH_CYCLES_DEEP_OPAQUE)
+  if(WITH_CYCLES_DEEP)
     target_link_libraries(cycles PRIVATE cycles_deep_exr)
   endif()
 
-  if(WITH_CYCLES_DEEP_OPAQUE AND BUILD_TESTING)
+  if(WITH_CYCLES_DEEP AND BUILD_TESTING)
     add_executable(cycles_deep_output_driver_test deep_output_driver_test.cpp cycles_xml.cpp)
     target_link_libraries(cycles_deep_output_driver_test PRIVATE ${LIB})
     install(TARGETS cycles_deep_output_driver_test DESTINATION ${app_install_dir})

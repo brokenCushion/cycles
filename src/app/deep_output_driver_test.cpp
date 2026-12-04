@@ -1,4 +1,7 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-FileCopyrightText: 2026 Cycles Deep contributors
+ *
+ * SPDX-License-Identifier: Apache-2.0 */
+
 #include "app/cycles_xml.h"
 #include "device/device.h"
 #include "device/queue.h"
@@ -38,7 +41,9 @@ struct Result {
 class MemoryDriver : public OutputDriver {
  public:
   MemoryDriver(Result &result, Progress &progress, Device &device)
-      : result_(result), progress_(progress), device_(device) {}
+      : result_(result), progress_(progress), device_(device)
+  {
+  }
   bool supports_deep_output() const override
   {
     return result_.supported;
@@ -73,10 +78,12 @@ class MemoryDriver : public OutputDriver {
       for (int x = 0; x < tile.width; ++x) {
         check(tile.population(x, y) == result_.samples, "stale camera population");
         const auto pixel = tile.get_pixel(x, y);
-        if (result_.ids)
-          for (const auto &span : pixel)
+        if (result_.ids) {
+          for (const auto &span : pixel) {
             check(span.object >= 0 && size_t(span.object) < manifest.size(),
                   "host reconstruction lost object index");
+          }
+        }
         if (tile.volume) {
           check(!pixel.empty(), "missing volume intervals");
           double reconstructed_t = 1, raw_t = 0;
@@ -127,8 +134,12 @@ class MemoryDriver : public OutputDriver {
   Device &device_;
 };
 
-static void run(const char *fixture, int mode, const bool cuda = false, const bool volume = false,
-                const int sample_limit = 0, const bool ids = false)
+static void run(const char *fixture,
+                int mode,
+                const bool cuda = false,
+                const bool volume = false,
+                const int sample_limit = 0,
+                const bool ids = false)
 {
   SessionParams params;
   const auto devices = Device::available_devices(cuda ? DEVICE_MASK_CUDA : DEVICE_MASK_CPU);
@@ -164,7 +175,8 @@ static void run(const char *fixture, int mode, const bool cuda = false, const bo
     result.fail_deep = mode == 3;
     result.fail_flat = mode == 4;
     result.fail_device = mode == 8;
-    session.set_output_driver(make_unique<MemoryDriver>(result, session.progress, *session.device));
+    session.set_output_driver(
+        make_unique<MemoryDriver>(result, session.progress, *session.device));
     BufferParams buffers;
     buffers.layer = ustring("host-layer");
     buffers.view = ustring("host-view");
@@ -294,10 +306,12 @@ static void check_queued_deep_copy()
       check(!queue->synchronize(), "injected error did not reach normal wait");
     }
     queue->drain();
-    check(std::all_of(buffer.data(), buffer.data() + count - tail,
-                      [](uint v) { return v == 0; }), "deep drain returned before DMA completed");
-    check(std::all_of(buffer.data() + count - tail, buffer.data() + count,
-                      [](uint v) { return v == 0xdeadbeefu; }), "prefix copy overwrote its tail");
+    check(std::all_of(buffer.data(), buffer.data() + count - tail, [](uint v) { return v == 0; }),
+          "deep drain returned before DMA completed");
+    check(std::all_of(buffer.data() + count - tail,
+                      buffer.data() + count,
+                      [](uint v) { return v == 0xdeadbeefu; }),
+          "prefix copy overwrote its tail");
     queue->unpin_host_memory(buffer);
   }
   std::cout << "PASS: pinned deep prefix copy, cancellation cleanup and queued-error drain\n";
@@ -311,8 +325,9 @@ int main(int argc, const char **argv)
     const bool cuda = argc == 6;
     log_init(nullptr);
     path_init(argv[1]);
-    if (cuda)
+    if (cuda) {
       check_queued_deep_copy();
+    }
     for (int mode = 0; mode != 6; ++mode) {
       run(argv[2], mode, cuda);
     }

@@ -1,4 +1,7 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-FileCopyrightText: 2026 Cycles Deep contributors
+ *
+ * SPDX-License-Identifier: Apache-2.0 */
+
 #pragma once
 #include "kernel/types.h"
 #include "util/transform.h"
@@ -6,9 +9,9 @@
 CCL_NAMESPACE_BEGIN
 /* Axial depth in the camera that generated this shutter-time sample. */
 ccl_device_inline float deep_camera_depth(const KernelCamera &camera,
-                                         const ccl_global DecomposedTransform *motion,
-                                         const float time,
-                                         const float3 point)
+                                          const ccl_global DecomposedTransform *motion,
+                                          const float time,
+                                          const float3 point)
 {
   if (camera.num_motion_steps) {
     Transform camera_to_world;
@@ -24,8 +27,8 @@ ccl_device_inline float deep_camera_depth(const KernelCamera &camera,
  * depth. Depth stays affine in the ray parameter; a static camera returns the
  * unchanged worldtocamera row. */
 ccl_device_inline float4 deep_camera_depth_row(const KernelCamera &camera,
-                                              const ccl_global DecomposedTransform *motion,
-                                              const float time)
+                                               const ccl_global DecomposedTransform *motion,
+                                               const float time)
 {
   if (camera.num_motion_steps) {
     Transform camera_to_world;
@@ -43,14 +46,15 @@ ccl_device_inline float4 deep_camera_depth_row(const KernelCamera &camera,
  * t, so volume intervals and surfaces stay ordered. With a lens (depth of field)
  * or spherical stereo the origin is the sampled lens or eye point. */
 ccl_device_inline float deep_camera_depth_hit(const KernelCamera &camera,
-                                             const ccl_global DecomposedTransform *motion,
-                                             const float time,
-                                             const float3 P,
-                                             const float3 D,
-                                             const float t)
+                                              const ccl_global DecomposedTransform *motion,
+                                              const float time,
+                                              const float3 P,
+                                              const float3 D,
+                                              const float t)
 {
-  if (camera.type == CAMERA_PANORAMA)
+  if (camera.type == CAMERA_PANORAMA) {
     return t * len(D);
+  }
   return deep_camera_depth(camera, motion, time, P + D * t);
 }
 
@@ -58,10 +62,10 @@ ccl_device_inline float deep_camera_depth_hit(const KernelCamera &camera,
  * ray (plus w) gives deep_camera_depth_hit. Panoramic rows are the ray's own
  * unit direction through its origin; other cameras keep the camera Z row. */
 ccl_device_inline float4 deep_camera_depth_row(const KernelCamera &camera,
-                                              const ccl_global DecomposedTransform *motion,
-                                              const float time,
-                                              const float3 P,
-                                              const float3 D)
+                                               const ccl_global DecomposedTransform *motion,
+                                               const float time,
+                                               const float3 P,
+                                               const float3 D)
 {
   if (camera.type == CAMERA_PANORAMA) {
     const float3 n = D / len(D);

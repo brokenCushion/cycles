@@ -231,7 +231,7 @@ void CUDADeviceQueue::copy_from_device(device_memory &mem)
           mem.host_pointer, (CUdeviceptr)mem.device_pointer, mem.memory_size(), cuda_stream_),
       "copy_from_device");
 }
-#ifdef WITH_CYCLES_DEEP_OPAQUE
+#ifdef WITH_CYCLES_DEEP
 void CUDADeviceQueue::drain()
 {
   /* synchronize() returns early on a prior error. Pending DMA must still finish

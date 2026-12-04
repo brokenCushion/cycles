@@ -84,7 +84,7 @@ CCL_NAMESPACE_BEGIN
 
 DEFINE_INTEGRATOR_INIT_KERNEL(init_from_camera)
 DEFINE_INTEGRATOR_INIT_KERNEL(init_from_bake)
-#ifdef WITH_CYCLES_DEEP_OPAQUE
+#ifdef WITH_CYCLES_DEEP
 DEFINE_INTEGRATOR_SHADE_KERNEL(intersect_closest)
 
 /* Independent CPU shader oracle. Host supplies scratch sized to the requested

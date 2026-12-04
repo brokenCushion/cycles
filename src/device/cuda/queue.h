@@ -37,7 +37,7 @@ class CUDADeviceQueue : public DeviceQueue {
   void zero_to_device(device_memory &mem) override;
   void copy_to_device(device_memory &mem) override;
   void copy_from_device(device_memory &mem) override;
-#ifdef WITH_CYCLES_DEEP_OPAQUE
+#ifdef WITH_CYCLES_DEEP
   void copy_from_device_prefix(device_memory &mem, size_t bytes) override;
   bool pin_host_memory(device_memory &mem) override;
   void unpin_host_memory(device_memory &mem) override;

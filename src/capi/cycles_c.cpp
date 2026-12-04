@@ -1,4 +1,7 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-FileCopyrightText: 2026 Cycles Deep contributors
+ *
+ * SPDX-License-Identifier: Apache-2.0 */
+
 #include "cycles_c.h"
 
 #include "device/device.h"
@@ -201,18 +204,21 @@ const char *text(ccl::ustring value)
 }
 ccl_status reflect()
 {
-  if (!initialized)
+  if (!initialized) {
     return fail(CCL_ERROR_NOT_INITIALIZED, "Call ccl_init first");
+  }
   if (!reflected) {
     auto names = ccl::NodeType::type_names();
     std::sort(names.begin(), names.end(), [](auto a, auto b) {
       return std::strcmp(a.c_str(), b.c_str()) < 0;
     });
     ccl::vector<const ccl::NodeType *> found;
-    for (const auto &name : names)
+    for (const auto &name : names) {
       found.push_back(ccl::NodeType::find(name));
-    if (found.size() > UINT32_MAX)
+    }
+    if (found.size() > UINT32_MAX) {
       return fail(CCL_ERROR_INTERNAL, "Too many node types");
+    }
     node_types = std::move(found);
     reflected = true;
   }
@@ -223,17 +229,21 @@ ccl_status socket(const char *name,
                   uint32_t index,
                   const ccl::SocketType *&out)
 {
-  if (!name || (direction != CCL_SOCKET_INPUT && direction != CCL_SOCKET_OUTPUT))
+  if (!name || (direction != CCL_SOCKET_INPUT && direction != CCL_SOCKET_OUTPUT)) {
     return fail(CCL_ERROR_INVALID_ARGUMENT, "Invalid node name or direction");
+  }
   const auto status = reflect();
-  if (status != CCL_SUCCESS)
+  if (status != CCL_SUCCESS) {
     return status;
+  }
   for (const auto *node : node_types) {
-    if (std::strcmp(node->name.c_str(), name) != 0)
+    if (std::strcmp(node->name.c_str(), name) != 0) {
       continue;
+    }
     const auto &sockets = direction == CCL_SOCKET_INPUT ? node->inputs : node->outputs;
-    if (index >= sockets.size())
+    if (index >= sockets.size()) {
       return fail(CCL_ERROR_INVALID_ARGUMENT, "Socket index out of range");
+    }
     out = &sockets[index];
     return CCL_SUCCESS;
   }
@@ -305,52 +315,67 @@ uint32_t socket_flags(int flags)
   uint32_t result = 0;
   int known = 0;
   known |= ccl::SocketType::LINKABLE;
-  if (flags & ccl::SocketType::LINKABLE)
+  if (flags & ccl::SocketType::LINKABLE) {
     result |= CCL_SOCKET_LINKABLE;
+  }
   known |= ccl::SocketType::ANIMATABLE;
-  if (flags & ccl::SocketType::ANIMATABLE)
+  if (flags & ccl::SocketType::ANIMATABLE) {
     result |= CCL_SOCKET_ANIMATABLE;
+  }
   known |= ccl::SocketType::SVM_INTERNAL;
-  if (flags & ccl::SocketType::SVM_INTERNAL)
+  if (flags & ccl::SocketType::SVM_INTERNAL) {
     result |= CCL_SOCKET_SVM_INTERNAL;
+  }
   known |= ccl::SocketType::OSL_INTERNAL;
-  if (flags & ccl::SocketType::OSL_INTERNAL)
+  if (flags & ccl::SocketType::OSL_INTERNAL) {
     result |= CCL_SOCKET_OSL_INTERNAL;
+  }
   known |= ccl::SocketType::LINK_TEXTURE_GENERATED;
-  if (flags & ccl::SocketType::LINK_TEXTURE_GENERATED)
+  if (flags & ccl::SocketType::LINK_TEXTURE_GENERATED) {
     result |= CCL_SOCKET_LINK_TEXTURE_GENERATED;
+  }
   known |= ccl::SocketType::LINK_TEXTURE_NORMAL;
-  if (flags & ccl::SocketType::LINK_TEXTURE_NORMAL)
+  if (flags & ccl::SocketType::LINK_TEXTURE_NORMAL) {
     result |= CCL_SOCKET_LINK_TEXTURE_NORMAL;
+  }
   known |= ccl::SocketType::LINK_TEXTURE_UV;
-  if (flags & ccl::SocketType::LINK_TEXTURE_UV)
+  if (flags & ccl::SocketType::LINK_TEXTURE_UV) {
     result |= CCL_SOCKET_LINK_TEXTURE_UV;
+  }
   known |= ccl::SocketType::LINK_TEXTURE_INCOMING;
-  if (flags & ccl::SocketType::LINK_TEXTURE_INCOMING)
+  if (flags & ccl::SocketType::LINK_TEXTURE_INCOMING) {
     result |= CCL_SOCKET_LINK_TEXTURE_INCOMING;
+  }
   known |= ccl::SocketType::LINK_INCOMING;
-  if (flags & ccl::SocketType::LINK_INCOMING)
+  if (flags & ccl::SocketType::LINK_INCOMING) {
     result |= CCL_SOCKET_LINK_INCOMING;
+  }
   known |= ccl::SocketType::LINK_NORMAL;
-  if (flags & ccl::SocketType::LINK_NORMAL)
+  if (flags & ccl::SocketType::LINK_NORMAL) {
     result |= CCL_SOCKET_LINK_NORMAL;
+  }
   known |= ccl::SocketType::LINK_POSITION;
-  if (flags & ccl::SocketType::LINK_POSITION)
+  if (flags & ccl::SocketType::LINK_POSITION) {
     result |= CCL_SOCKET_LINK_POSITION;
+  }
   known |= ccl::SocketType::LINK_TANGENT;
-  if (flags & ccl::SocketType::LINK_TANGENT)
+  if (flags & ccl::SocketType::LINK_TANGENT) {
     result |= CCL_SOCKET_LINK_TANGENT;
+  }
   known |= ccl::SocketType::LINK_OSL_INITIALIZER;
-  if (flags & ccl::SocketType::LINK_OSL_INITIALIZER)
+  if (flags & ccl::SocketType::LINK_OSL_INITIALIZER) {
     result |= CCL_SOCKET_LINK_OSL_INITIALIZER;
-  if (flags & ~known)
+  }
+  if (flags & ~known) {
     throw std::runtime_error("Unmapped native socket flag");
+  }
   return result;
 }
 uint64_t default_count(const ccl::SocketType &s)
 {
-  if (!s.default_value || s.type == ccl::SocketType::CLOSURE)
+  if (!s.default_value || s.type == ccl::SocketType::CLOSURE) {
     return 0;
+  }
   switch (s.type) {
     case ccl::SocketType::BOOLEAN_ARRAY:
       return static_cast<const ccl::array<bool> *>(s.default_value)->size();
@@ -495,11 +520,12 @@ ccl_default_value default_value(const ccl::SocketType &s, uint64_t element)
 ccl_socket_desc describe_socket(const ccl::SocketType *s, uint32_t size)
 {
   uint32_t enums = 0;
-  if (s->enum_values)
+  if (s->enum_values) {
     for (const auto &entry : *s->enum_values) {
       (void)entry;
       ++enums;
     }
+  }
   return {size,
           text(s->name),
           text(s->ui_name),
@@ -515,26 +541,31 @@ ccl_socket_desc describe_socket(const ccl::SocketType *s, uint32_t size)
 ccl_status CCL_CALL ccl_node_type_count(uint32_t *count)
 {
   return boundary([&]() -> ccl_status {
-    if (!count)
+    if (!count) {
       return fail(CCL_ERROR_INVALID_ARGUMENT, "NULL node count");
+    }
     std::lock_guard<std::mutex> lock(api_mutex);
     const auto status = reflect();
-    if (status == CCL_SUCCESS)
+    if (status == CCL_SUCCESS) {
       *count = uint32_t(node_types.size());
+    }
     return status;
   });
 }
 ccl_status CCL_CALL ccl_node_type_info(uint32_t index, ccl_node_type_desc *out)
 {
   return boundary([&]() -> ccl_status {
-    if (!out || out->size < sizeof(*out))
+    if (!out || out->size < sizeof(*out)) {
       return fail(CCL_ERROR_INVALID_ARGUMENT, "Invalid node output size");
+    }
     std::lock_guard<std::mutex> lock(api_mutex);
     const auto status = reflect();
-    if (status != CCL_SUCCESS)
+    if (status != CCL_SUCCESS) {
       return status;
-    if (index >= node_types.size())
+    }
+    if (index >= node_types.size()) {
       return fail(CCL_ERROR_INVALID_ARGUMENT, "Node index out of range");
+    }
     const auto &n = *node_types[index];
     *out = {out->size,
             text(n.name),
@@ -552,13 +583,15 @@ ccl_status CCL_CALL ccl_socket_info(const char *name,
                                     ccl_socket_desc *out)
 {
   return boundary([&]() -> ccl_status {
-    if (!out || out->size < sizeof(*out))
+    if (!out || out->size < sizeof(*out)) {
       return fail(CCL_ERROR_INVALID_ARGUMENT, "Invalid socket output size");
+    }
     std::lock_guard<std::mutex> lock(api_mutex);
     const ccl::SocketType *s;
     const auto status = socket(name, direction, index, s);
-    if (status != CCL_SUCCESS)
+    if (status != CCL_SUCCESS) {
       return status;
+    }
     *out = describe_socket(s, out->size);
     return CCL_SUCCESS;
   });
@@ -570,20 +603,25 @@ ccl_status CCL_CALL ccl_socket_default_value(const char *name,
                                              ccl_default_value *out)
 {
   return boundary([&]() -> ccl_status {
-    if (!out || out->size < sizeof(*out))
+    if (!out || out->size < sizeof(*out)) {
       return fail(CCL_ERROR_INVALID_ARGUMENT, "Invalid default output size");
+    }
     std::lock_guard<std::mutex> lock(api_mutex);
     const ccl::SocketType *s;
     const auto status = socket(name, direction, index, s);
-    if (status != CCL_SUCCESS)
+    if (status != CCL_SUCCESS) {
       return status;
-    if (!s->default_value || s->type == ccl::SocketType::CLOSURE)
+    }
+    if (!s->default_value || s->type == ccl::SocketType::CLOSURE) {
       return fail(CCL_ERROR_NO_DEFAULT, "Socket has no default");
-    if (element >= default_count(*s))
+    }
+    if (element >= default_count(*s)) {
       return fail(CCL_ERROR_INVALID_ARGUMENT, "Default element out of range");
+    }
     auto value = default_value(*s, element);
-    if (value.type == CCL_SOCKET_NODE && !value.node_is_null)
+    if (value.type == CCL_SOCKET_NODE && !value.node_is_null) {
       return fail(CCL_ERROR_UNSUPPORTED, "Non-null native node default");
+    }
     value.size = out->size;
     *out = value;
     return CCL_SUCCESS;
@@ -596,22 +634,27 @@ ccl_status CCL_CALL ccl_socket_enum_value(const char *name,
                                           ccl_enum_value *out)
 {
   return boundary([&]() -> ccl_status {
-    if (!out || out->size < sizeof(*out))
+    if (!out || out->size < sizeof(*out)) {
       return fail(CCL_ERROR_INVALID_ARGUMENT, "Invalid enum output size");
+    }
     std::lock_guard<std::mutex> lock(api_mutex);
     const ccl::SocketType *s;
     const auto status = socket(name, direction, index, s);
-    if (status != CCL_SUCCESS)
+    if (status != CCL_SUCCESS) {
       return status;
+    }
     std::vector<std::pair<ccl::ustring, int>> enums;
-    if (s->enum_values)
-      for (const auto &entry : *s->enum_values)
+    if (s->enum_values) {
+      for (const auto &entry : *s->enum_values) {
         enums.push_back(entry);
+      }
+    }
     std::sort(enums.begin(), enums.end(), [](const auto &a, const auto &b) {
       return std::strcmp(a.first.c_str(), b.first.c_str()) < 0;
     });
-    if (enum_index >= enums.size())
+    if (enum_index >= enums.size()) {
       return fail(CCL_ERROR_INVALID_ARGUMENT, "Enum index out of range");
+    }
     *out = {out->size, text(enums[enum_index].first), enums[enum_index].second};
     return CCL_SUCCESS;
   });

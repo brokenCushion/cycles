@@ -103,7 +103,7 @@ if 'configure' in steps:
     run([args.cmake, '-S', src, '-B', build, '-G', 'Ninja', '-C', REPO / 'tools/deep/support/blender_deep_build.cmake',
          '-DCMAKE_BUILD_TYPE=Release', f'-DCMAKE_C_COMPILER={args.clang_cl}', f'-DCMAKE_CXX_COMPILER={args.clang_cl}',
          '-DCMAKE_C_FLAGS=-m64', '-DCMAKE_CXX_FLAGS=-m64', f'-DCMAKE_MAKE_PROGRAM={args.ninja}',
-         f'-DLIBDIR={args.libdir}', f'-DCMAKE_INSTALL_PREFIX={install}', '-DWITH_CYCLES_DEEP_OPAQUE=ON', *gpu],
+         f'-DLIBDIR={args.libdir}', f'-DCMAKE_INSTALL_PREFIX={install}', '-DWITH_CYCLES_DEEP=ON', *gpu],
         'configure.log', env=environment())
 
 if 'build' in steps:

@@ -63,15 +63,15 @@ for name in files:
 edit('CMakeLists.txt', 'if(WITH_CYCLES_PUGIXML OR OPENIMAGEIO_PUGIXML_FOUND)',
      'if(WITH_PUGIXML OR OPENIMAGEIO_PUGIXML_FOUND)')
 edit('CMakeLists.txt', '# Subdirectories\n', '''# Experimental deep capture is shared with the standalone renderer.
-option(WITH_CYCLES_DEEP_OPAQUE "Enable experimental deep camera visibility" ON)
-if(WITH_CYCLES_DEEP_OPAQUE)
-  add_compile_definitions(WITH_CYCLES_DEEP_OPAQUE)
+option(WITH_CYCLES_DEEP "Enable deep image output" ON)
+if(WITH_CYCLES_DEEP)
+  add_compile_definitions(WITH_CYCLES_DEEP)
   add_subdirectory(deep)
 endif()
 
 # Subdirectories
 ''')
-edit('blender/CMakeLists.txt', 'set(ADDON_FILES\n', '''if(WITH_CYCLES_DEEP_OPAQUE)
+edit('blender/CMakeLists.txt', 'set(ADDON_FILES\n', '''if(WITH_CYCLES_DEEP)
   list(APPEND LIB PRIVATE cycles_deep_exr)
 endif()
 
@@ -244,7 +244,7 @@ edit('blender/sync.h', '                                          float pixelsiz
 edit('blender/sync.cpp', '                                              float pixelsize)\n',
      '                                              float pixelsize,\n'
      '                                              blender::ViewLayer *b_view_layer)\n')
-edit('blender/sync.cpp', '  return params;\n}\n\nDenoiseParams BlenderSync::get_denoise_params', '''#ifdef WITH_CYCLES_DEEP_OPAQUE
+edit('blender/sync.cpp', '  return params;\n}\n\nDenoiseParams BlenderSync::get_denoise_params', '''#ifdef WITH_CYCLES_DEEP
   if (b_view_layer && background &&
       !(b_engine.flag & blender::RE_ENGINE_PREVIEW)) {
     blender::PointerRNA layer_ptr = RNA_pointer_create_id_subdata(
@@ -293,7 +293,7 @@ edit('blender/sync.cpp', '  return params;\n}\n\nDenoiseParams BlenderSync::get_
 
 DenoiseParams BlenderSync::get_denoise_params''')
 edit('blender/output_driver.h', '  bool read_render_tile(const Tile &tile) override;\n', '''  bool read_render_tile(const Tile &tile) override;
-#ifdef WITH_CYCLES_DEEP_OPAQUE
+#ifdef WITH_CYCLES_DEEP
   void set_deep_output(const string &path, const int frame, const bool diagnostics)
   {
     deep_path_ = path;
@@ -311,7 +311,7 @@ edit('blender/output_driver.h', '  bool read_render_tile(const Tile &tile) overr
 #endif
 ''')
 edit('blender/output_driver.cpp', '#include "blender/output_driver.h"\n', '''#include "blender/output_driver.h"
-#ifdef WITH_CYCLES_DEEP_OPAQUE
+#ifdef WITH_CYCLES_DEEP
 #  include "deep/exr_writer.h"
 #  include "deep/publication.h"
 #  include <algorithm>
@@ -320,7 +320,7 @@ edit('blender/output_driver.cpp', '#include "blender/output_driver.h"\n', '''#in
 #  include <limits>
 #endif
 ''')
-edit('blender/output_driver.cpp', 'CCL_NAMESPACE_END', '''#ifdef WITH_CYCLES_DEEP_OPAQUE
+edit('blender/output_driver.cpp', 'CCL_NAMESPACE_END', '''#ifdef WITH_CYCLES_DEEP
 CCL_NAMESPACE_END
 #  include "util/log.h" /* Compact summary; kept inside the deep output block. */
 CCL_NAMESPACE_BEGIN
@@ -514,7 +514,7 @@ anchor = '  session->set_output_driver(make_unique<BlenderOutputDriver>(b_engine
 if text.count(anchor) != 2:
     raise RuntimeError('Unexpected offline/bake driver setup')
 text = text.replace(anchor, '''  auto output_driver = make_unique<BlenderOutputDriver>(b_engine);
-#ifdef WITH_CYCLES_DEEP_OPAQUE
+#ifdef WITH_CYCLES_DEEP
   /* Multi-view: each view writes its own deep file (set in the view loop). */
   BlenderOutputDriver *deep_driver = output_driver.get();
   string deep_base_path;
@@ -605,7 +605,7 @@ text = text.replace(anchor, '''  auto output_driver = make_unique<BlenderOutputD
 stage_text('blender/session.cpp', text)
 edit('blender/session.cpp', '''    /* Update session itself. */
     session->reset(effective_session_params, buffer_params);
-''', '''#ifdef WITH_CYCLES_DEEP_OPAQUE
+''', '''#ifdef WITH_CYCLES_DEEP
     if (!deep_base_path.empty() && (b_scene->r.scemode & blender::R_MULTIVIEW)) {
       /* Each view is its own deep image, named like Blender's individual view
        * images: the view suffix goes before .deep.exr (scene_L.deep.exr). */

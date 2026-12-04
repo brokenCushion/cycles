@@ -1,4 +1,7 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-FileCopyrightText: 2026 Cycles Deep contributors
+ *
+ * SPDX-License-Identifier: Apache-2.0 */
+
 #pragma once
 #include "cycles_c.h"
 #include <array>
@@ -9,9 +12,11 @@
 namespace loader {
 inline bool microsoft_runtime(std::string name)
 {
-  for (char &c : name) c = char(std::tolower(static_cast<unsigned char>(c)));
+  for (char &c : name) {
+    c = char(std::tolower(static_cast<unsigned char>(c)));
+  }
   return name == "concrt140.dll" || name == "vcomp140.dll" ||
-         (name.size() >= 4 && name.substr(name.size()-4) == ".dll" &&
+         (name.size() >= 4 && name.substr(name.size() - 4) == ".dll" &&
           (name.rfind("vcruntime140", 0) == 0 || name.rfind("msvcp140", 0) == 0));
 }
 
@@ -19,8 +24,12 @@ inline bool parse_version(const std::string &text, std::array<unsigned, 4> &v)
 {
   std::istringstream input(text);
   for (size_t i = 0; i < v.size(); ++i) {
-    if (!std::isdigit(input.peek()) || !(input >> v[i])) return false;
-    if (i != 3 && input.get() != '.') return false;
+    if (!std::isdigit(input.peek()) || !(input >> v[i])) {
+      return false;
+    }
+    if (i != 3 && input.get() != '.') {
+      return false;
+    }
   }
   return input.peek() == std::char_traits<char>::eof();
 }
@@ -39,12 +48,15 @@ inline ccl_status dependency_policy(const std::string &name,
               minimum[0] == 14 && loaded[0] == 14 && loaded >= minimum;
   }
   message.clear();
-  if (matches && missing.empty()) return CCL_SUCCESS;
-  message = name + ": expected " + (microsoft_runtime(name) ?
-      "Microsoft runtime major 14, minimum version " : "version ") +
-      (expected.empty() ? "no version resource (import ABI)" : expected) +
-      ", loaded " + (actual.empty() ? "unavailable" : actual) +
-      "; missing symbols: " + (missing.empty() ? "none" : missing);
+  if (matches && missing.empty()) {
+    return CCL_SUCCESS;
+  }
+  message = name + ": expected " +
+            (microsoft_runtime(name) ? "Microsoft runtime major 14, minimum version " :
+                                       "version ") +
+            (expected.empty() ? "no version resource (import ABI)" : expected) + ", loaded " +
+            (actual.empty() ? "unavailable" : actual) +
+            "; missing symbols: " + (missing.empty() ? "none" : missing);
   return CCL_ERROR_DEPENDENCY_MISMATCH;
 }
-} // namespace loader
+}  // namespace loader

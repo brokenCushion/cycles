@@ -1,4 +1,6 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-FileCopyrightText: 2026 Cycles Deep contributors
+ *
+ * SPDX-License-Identifier: Apache-2.0 */
 
 #pragma once
 
@@ -41,11 +43,11 @@ struct CompactStatistics {
 /* Static per-file compact decisions, made before any row is written. */
 struct CompactPlan {
   bool enabled = false;
-  bool half = false;  /* HALF alpha channel; otherwise FLOAT. */
-  bool zback = true;  /* False: point-sample surface file, ZBack omitted (opt-in). */
-  double ledger = 0;  /* Per-pixel publication allowance all compact costs share. */
-  double half_reserve = 0;      /* Part of the ledger kept for half rounding. */
-  double volume_allowance = 0;  /* Volume simplification per-pixel allowance. */
+  bool half = false;           /* HALF alpha channel; otherwise FLOAT. */
+  bool zback = true;           /* False: point-sample surface file, ZBack omitted (opt-in). */
+  double ledger = 0;           /* Per-pixel publication allowance all compact costs share. */
+  double half_reserve = 0;     /* Part of the ledger kept for half rounding. */
+  double volume_allowance = 0; /* Volume simplification per-pixel allowance. */
 };
 
 struct SurfaceImage {
@@ -56,9 +58,9 @@ struct SurfaceImage {
   std::string view = "main";
   DeepCompression compression = DeepCompression::None;
   std::string beauty_identity;
-  float error = 0; /* Strict omits new attributes to preserve legacy headers. */
-    float volume_shader_error = 0; /* Shader stepping is stated, not proven. */
-    bool volume_shader_adaptive = false;
+  float error = 0;               /* Strict omits new attributes to preserve legacy headers. */
+  float volume_shader_error = 0; /* Shader stepping is stated, not proven. */
+  bool volume_shader_adaptive = false;
   float volume_step_min = 0, volume_step_max = 0;
   float z_tolerance = 0; /* Depth-domain approximation, independent of error. */
   bool ids = false;
@@ -100,17 +102,17 @@ void write_volume_exr(const std::filesystem::path &path,
 using VolumePixelProvider = std::function<std::vector<IntervalSample>(int, int)>;
 using RowCallback = std::function<void(int)>;
 void write_volume_exr_pixels(const std::filesystem::path &path,
-                           const SurfaceImage &image,
-                           const VolumePixelProvider &pixel,
-                           const std::function<void()> &before_publish = {},
-                           const RowCallback &begin_row = {},
-                           const RowCallback &end_row = {});
+                             const SurfaceImage &image,
+                             const VolumePixelProvider &pixel,
+                             const std::function<void()> &before_publish = {},
+                             const RowCallback &begin_row = {},
+                             const RowCallback &end_row = {});
 /* Caller owns stream flush/close; shared with the atomic path and fault tests. */
 void write_volume_exr_pixels(Imf::OStream &stream,
-                            const SurfaceImage &image,
-                            const VolumePixelProvider &pixel,
-                            const RowCallback &begin_row = {},
-                            const RowCallback &end_row = {});
+                             const SurfaceImage &image,
+                             const VolumePixelProvider &pixel,
+                             const RowCallback &begin_row = {},
+                             const RowCallback &end_row = {});
 /* Streaming production path. Callback supplies one increasing-file-Y row.
  * FLOAT export and optional reduction are checked together against the
  * original curve before each row is written. Final name is atomic. */
@@ -121,8 +123,11 @@ void write_deep_exr_rows(const std::filesystem::path &path,
                          const std::function<void()> &before_publish = {},
                          const RowCallback &begin_row = {},
                          const RowCallback &end_row = {});
-void write_deep_exr_rows(Imf::OStream &stream, const SurfaceImage &image, const RowProvider &row,
-                         const RowCallback &begin_row = {}, const RowCallback &end_row = {});
+void write_deep_exr_rows(Imf::OStream &stream,
+                         const SurfaceImage &image,
+                         const RowProvider &row,
+                         const RowCallback &begin_row = {},
+                         const RowCallback &end_row = {});
 /* Plan for a surface (volume=false) or volume file. Throws on invalid error. */
 CompactPlan compact_plan(const SurfaceImage &image, bool volume);
 /* One log line describing the plan and counters. */

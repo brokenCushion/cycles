@@ -4,7 +4,7 @@
 
 #pragma once
 
-#ifdef WITH_CYCLES_DEEP_OPAQUE
+#ifdef WITH_CYCLES_DEEP
 #  include "deep/volume.h"
 #  include <stdexcept>
 #endif
@@ -52,7 +52,7 @@ class OutputDriver {
                                  const float *pixels) const = 0;
   };
 
-#ifdef WITH_CYCLES_DEEP_OPAQUE
+#ifdef WITH_CYCLES_DEEP
   /* Completed, full-frame deep data. Coordinates follow render buffers (Y up).
    * Depths are positive camera-axis distances; equal front/back denotes a surface.
    * Pull one pixel at a time to bound reconstruction memory. Returned vectors are

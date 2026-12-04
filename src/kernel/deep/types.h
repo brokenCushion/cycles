@@ -1,4 +1,7 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-FileCopyrightText: 2026 Cycles Deep contributors
+ *
+ * SPDX-License-Identifier: Apache-2.0 */
+
 #pragma once
 /* Plain data shared by kernels, host capture and spill storage. No allocations,
  * pointers, STL or backend-specific types. One lane owns its metadata and events. */
@@ -83,7 +86,8 @@ DEEP_INLINE unsigned int deep_event_pack(const KernelDeepEventKind type, const i
   /* Reserved type 3 makes invalid input fail capture validation explicitly. */
   return (unsigned(type) > unsigned(DEEP_VOLUME_CUBIC) || object < -1 ||
           (object >= 0 && unsigned(object) > DEEP_OBJECT_MASK)) ?
-             DEEP_EVENT_KIND_MASK : unsigned(type) | ((unsigned(object) & DEEP_OBJECT_MASK) << 2);
+             DEEP_EVENT_KIND_MASK :
+             unsigned(type) | ((unsigned(object) & DEEP_OBJECT_MASK) << 2);
 }
 DEEP_INLINE KernelDeepEventKind deep_event_type(const KernelDeepEvent &event)
 {
@@ -119,7 +123,8 @@ struct KernelDeepRecord {
    * shader point evaluations in the high 16 bits. */
   unsigned int x, y, sample, population;
   KernelDeepResult result;
-  unsigned int payload_counts; // low/high 15 bits: event/companion stores (predicted in count pass)
+  unsigned int
+      payload_counts;  // low/high 15 bits: event/companion stores (predicted in count pass)
 };
 /* Resource fallbacks one camera sample took instead of failing; the host counts
  * samples and warns once per render. Records carry them in payload_counts bit
@@ -155,7 +160,9 @@ struct DeepVolumeCompression {
 };
 
 /* Host assigns flat ranges after the count pass; no device allocation. */
-struct KernelDeepRange { unsigned int offset, count, work, density_offset, density_count; };
+struct KernelDeepRange {
+  unsigned int offset, count, work, density_offset, density_count;
+};
 static_assert(sizeof(KernelDeepRange) == 20, "Deep flat range layout");
 struct KernelDeepWriteState {
   unsigned int shader_evaluations = 0;
@@ -163,7 +170,7 @@ struct KernelDeepWriteState {
   unsigned int events = 0, companions = 0;
   unsigned int limit = ~0u;
   unsigned int density_limit = ~0u;
-  unsigned int fallbacks = 0; /* KernelDeepFallback bits */
+  unsigned int fallbacks = 0;    /* KernelDeepFallback bits */
   float tail_merge_rate = -1.0f; /* first extinction rate of an active tail run */
   bool count_only = false, compact_density = false, failed = false;
   /* Merge/coarsen instead of failing at capacity (camera capture entry points

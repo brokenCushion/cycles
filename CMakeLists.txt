@@ -271,11 +271,11 @@ endif()
 
 # Independent deep-opacity reference and optional CPU capture.
 option(WITH_CYCLES_DEEP_TESTS "Build experimental deep-opacity reference tests" OFF)
-option(WITH_CYCLES_DEEP_OPAQUE "Enable experimental CPU opaque camera capture" OFF)
-if(WITH_CYCLES_DEEP_OPAQUE)
-  add_compile_definitions(WITH_CYCLES_DEEP_OPAQUE)
+option(WITH_CYCLES_DEEP "Enable deep image output" OFF)
+if(WITH_CYCLES_DEEP)
+  add_compile_definitions(WITH_CYCLES_DEEP)
 endif()
-if(WITH_CYCLES_DEEP_TESTS OR WITH_CYCLES_DEEP_OPAQUE)
+if(WITH_CYCLES_DEEP_TESTS OR WITH_CYCLES_DEEP)
   add_subdirectory(src/deep)
 endif()
 

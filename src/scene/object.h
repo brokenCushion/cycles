@@ -77,7 +77,7 @@ class Object : public Node {
 
   /* Set during device update. */
   bool intersects_volume;
-#ifdef WITH_CYCLES_DEEP_OPAQUE
+#ifdef WITH_CYCLES_DEEP
   bool deep_volume_self_intersects = false;
   /* Deep volume capture pairs this boundary's crossings; give CPU and OptiX a
    * search tree for it (set by validate_deep_scene). */

@@ -17,7 +17,7 @@
 
 #include "kernel/device/gpu/block_sizes.h"
 #include "kernel/types.h"
-#ifdef WITH_CYCLES_DEEP_OPAQUE
+#ifdef WITH_CYCLES_DEEP
 #  include "deep/capture.h"
 #  include "scene/film.h"
 #  include "util/time.h"
@@ -102,7 +102,7 @@ PathTraceWorkGPU::PathTraceWorkGPU(Device *device,
       queued_paths_(device, "queued_paths", MEM_READ_WRITE),
       num_queued_paths_(device, "num_queued_paths", MEM_READ_WRITE),
       work_tiles_(device, "work_tiles", MEM_READ_WRITE),
-#ifdef WITH_CYCLES_DEEP_OPAQUE
+#ifdef WITH_CYCLES_DEEP
       deep_records_(device, "deep records", MEM_READ_WRITE),
       deep_events_(device, "deep events", MEM_READ_WRITE),
       deep_hits_(device, "deep hit diagnostics", MEM_READ_WRITE),
@@ -379,7 +379,7 @@ void PathTraceWorkGPU::render_samples(RenderStatistics &statistics,
   enqueue_reset();
 
   int num_iterations = 0;
-#ifdef WITH_CYCLES_DEEP_OPAQUE
+#ifdef WITH_CYCLES_DEEP
   deep_readback_seconds_ = deep_spill_seconds_ = 0;
   deep_capture_seconds_ = 0;
   deep_record_count_ = 0;
@@ -430,7 +430,7 @@ void PathTraceWorkGPU::render_samples(RenderStatistics &statistics,
   else {
     statistics.occupancy = 0.0f;
   }
-#ifdef WITH_CYCLES_DEEP_OPAQUE
+#ifdef WITH_CYCLES_DEEP
   if (deep_capture_)
     LOG_INFO_IMPORTANT << "Deep CUDA capture: records=" << deep_record_count_
                        << " skipped=" << deep_skipped_count_
@@ -985,7 +985,7 @@ void PathTraceWorkGPU::enqueue_work_tiles(DeviceKernel kernel,
 
   queue_->enqueue(kernel, max_tile_work_size * num_work_tiles, args);
 
-#ifdef WITH_CYCLES_DEEP_OPAQUE
+#ifdef WITH_CYCLES_DEEP
   if (deep_capture_)
     capture_deep_tiles(num_work_tiles);
 #endif
@@ -993,7 +993,7 @@ void PathTraceWorkGPU::enqueue_work_tiles(DeviceKernel kernel,
   max_active_main_path_index_ = path_index_offset + num_predicted_splits;
 }
 
-#ifdef WITH_CYCLES_DEEP_OPAQUE
+#ifdef WITH_CYCLES_DEEP
 PathTraceWorkGPU::DeepBatch::DeepBatch(Device *device)
     : queue(device->gpu_queue_create()),
       records(device, "deep flat records", MEM_READ_WRITE),

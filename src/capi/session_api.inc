@@ -2,7 +2,7 @@
 /* Native Session owns scheduling; this boundary owns host lifetimes only. */
 #include "session/output_driver.h"
 namespace {
-#ifdef WITH_CYCLES_DEEP_OPAQUE
+#ifdef WITH_CYCLES_DEEP
 void deliver_deep(ccl_session &s, const ccl::OutputDriver::DeepTile &tile);
 #endif
 ccl_status scene_access(ccl_scene *scene, bool write)
@@ -105,7 +105,7 @@ class HostOutput final : public ccl::OutputDriver {
 
  public:
   explicit HostOutput(ccl_session &owner) : s(owner) {}
-#ifdef WITH_CYCLES_DEEP_OPAQUE
+#ifdef WITH_CYCLES_DEEP
   bool supports_deep_output() const override { return s.deep_fn != nullptr; }
   void write_deep_render_tile(const DeepTile &tile) override { deliver_deep(s, tile); }
 #endif

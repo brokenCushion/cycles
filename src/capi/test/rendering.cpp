@@ -1,4 +1,7 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-FileCopyrightText: 2026 Cycles Deep contributors
+ *
+ * SPDX-License-Identifier: Apache-2.0 */
+
 /* The reference uses native XML/Session; the subject uses the DLL's public header only. */
 #include "../cycles_c.h"
 #include "app/cycles_xml.cpp"
@@ -26,8 +29,9 @@ static void values(const ccl::Node &n, ccl_node *out, const Map &nodes)
 {
   using T = ccl::SocketType;
   for (const auto &s : n.type->inputs) {
-    if (n.has_default_value(s) || s.type == T::CLOSURE || s.type == T::UNDEFINED)
+    if (n.has_default_value(s) || s.type == T::CLOSURE || s.type == T::UNDEFINED) {
       continue;
+    }
     const char *key = s.name.c_str();
     switch (s.type) {
       case T::BOOLEAN:
@@ -89,8 +93,9 @@ static void values(const ccl::Node &n, ccl_node *out, const Map &nodes)
       }
       case T::BOOLEAN_ARRAY: {
         std::vector<int32_t> v;
-        for (bool b : n.get_bool_array(s))
+        for (bool b : n.get_bool_array(s)) {
           v.push_back(b);
+        }
         OK(ccl_node_set_array(out, key, CCL_SOCKET_BOOLEAN_ARRAY, v.data(), v.size()));
         break;
       }
@@ -120,9 +125,12 @@ static void clone_scene(ccl::Scene &ref, ccl_scene *out)
                   static_cast<ccl::Node *>(ref.film),
                   static_cast<ccl::Node *>(ref.integrator),
                   static_cast<ccl::Node *>(ref.background)})
+  {
     OK(ccl_scene_singleton(out, n->type->name.c_str(), &nodes[n]));
-  for (auto *n : ref.shaders)
+  }
+  for (auto *n : ref.shaders) {
     OK(ccl_node_create(out, "shader", n->name.c_str(), &nodes[n]));
+  }
   for (auto *n : ref.geometry) {
     CHECK(n->is_mesh());
     auto *mesh = static_cast<ccl::Mesh *>(n);
@@ -145,35 +153,42 @@ static void clone_scene(ccl::Scene &ref, ccl_scene *out)
       OK(ccl_geometry_set_attribute(nodes[n], &d, 0, p.data(), p.size()));
     }
   }
-  for (auto *n : ref.objects)
+  for (auto *n : ref.objects) {
     OK(ccl_node_create(out, "object", n->name.c_str(), &nodes[n]));
-  for (auto *n : ref.passes)
+  }
+  for (auto *n : ref.passes) {
     OK(ccl_node_create(out, "pass", n->get_name().c_str(), &nodes[n]));
+  }
   for (auto *shader : ref.shaders) {
-    if (!shader->graph)
+    if (!shader->graph) {
       continue;
+    }
     ccl_shader_graph *g;
     OK(ccl_shader_graph_create(out, &g));
     Map shader_nodes;
     for (auto *n : shader->graph->nodes) {
-      if (n == shader->graph->output())
+      if (n == shader->graph->output()) {
         OK(ccl_shader_graph_output(g, &shader_nodes[n]));
+      }
       else if (n->special_type == ccl::SHADER_SPECIAL_TYPE_OSL) {
         auto *osl = static_cast<ccl::OSLNode *>(n);
         OK(ccl_shader_graph_add_osl(g, osl->filepath.c_str(), n->name.c_str(), &shader_nodes[n]));
       }
-      else
+      else {
         OK(ccl_shader_graph_add(g, n->type->name.c_str(), n->name.c_str(), &shader_nodes[n]));
+      }
     }
     for (auto *n : shader->graph->nodes) {
       values(*n, shader_nodes.at(n), nodes);
-      for (auto *input : n->inputs)
-        if (input->link)
+      for (auto *input : n->inputs) {
+        if (input->link) {
           OK(ccl_shader_graph_connect(g,
                                       shader_nodes.at(input->link->parent),
                                       input->link->socket_type.name.c_str(),
                                       shader_nodes.at(n),
                                       input->socket_type.name.c_str()));
+        }
+      }
     }
     OK(ccl_shader_set_graph(nodes.at(shader), g));
   }
@@ -182,8 +197,9 @@ static void clone_scene(ccl::Scene &ref, ccl_scene *out)
     OK(ccl_node_tag_update(h));
   }
   // XML edits the native fallback shader; an external host binds its cloned world explicitly.
-  if (!ref.background->get_shader())
+  if (!ref.background->get_shader()) {
     OK(ccl_node_set_node(nodes.at(ref.background), "shader", nodes.at(ref.default_background)));
+  }
 }
 struct Pixels {
   std::map<std::string, std::vector<float>> passes;
@@ -197,10 +213,11 @@ struct Pixels {
     auto &v = passes[name];
     v.resize(size_t(width) * height * channels);
     CHECK(x >= 0 && y >= 0 && x + w <= width && y + h <= height);
-    for (int row = 0; row < h; ++row)
+    for (int row = 0; row < h; ++row) {
       memcpy(v.data() + ((y + row) * width + x) * channels,
              p + row * w * channels,
              size_t(w) * channels * sizeof(float));
+    }
   }
 };
 static const ccl_output_pass requests[] = {{sizeof(ccl_output_pass), "Combined", 4},
@@ -214,13 +231,16 @@ static int32_t CCL_CALL output(const ccl_render_tile *t, void *user)
   CHECK(ccl_device_count(&count) == CCL_ERROR_CALLBACK_REENTRY);
   ++p.reentries;
   CHECK(t->size == sizeof(*t) && t->float_count == uint64_t(t->width) * t->height * t->channels);
-  if (p.fail_output)
+  if (p.fail_output) {
     return 1;
+  }
   p.store(t->pass_name, t->x, t->y, t->width, t->height, t->channels, t->pixels);
-  if (t->final)
+  if (t->final) {
     ++p.finals;
-  else
+  }
+  else {
     ++p.updates;
+  }
   return 0;
 }
 static void CCL_CALL progress(const ccl_progress *p, void *user)
@@ -260,8 +280,9 @@ static void normalized(const std::filesystem::path &input, const std::filesystem
         a.set_value(v.c_str());
       }
     }
-    for (auto child : node.children())
+    for (auto child : node.children()) {
       walk(child);
+    }
   };
   walk(doc);
   CHECK(doc.save_file(output.string().c_str()));
@@ -289,9 +310,11 @@ static void save(const Pixels &p, const std::filesystem::path &file)
   for (auto &r : requests) {
     CHECK(p.passes.count(r.name));
     auto &a = p.passes.at(r.name);
-    for (int i = 0; i < p.width * p.height; ++i)
-      for (int c = 0; c < r.channels; ++c)
+    for (int i = 0; i < p.width * p.height; ++i) {
+      for (int c = 0; c < r.channels; ++c) {
         v[i * 9 + offset + c] = a[i * r.channels + c];
+      }
+    }
     offset += r.channels;
   }
   CHECK(out->open(file.string(), spec));
@@ -306,11 +329,12 @@ int main(int argc, char **argv)
   std::filesystem::create_directories(root);
   ccl_init_params init{sizeof(init), argv[1], argv[3]};
   OK(ccl_init(&init));
-  for (const char *dir : {"objects", "osl"})
+  for (const char *dir : {"objects", "osl"}) {
     std::filesystem::copy(std::filesystem::path(argv[2]) / "examples" / dir,
                           root / dir,
                           std::filesystem::copy_options::recursive |
                               std::filesystem::copy_options::overwrite_existing);
+  }
   ccl::path_init(argv[1], argv[3]);
   const std::string backend = argv[4];
   auto device = test_device(backend.c_str());
@@ -333,12 +357,13 @@ int main(int argc, char **argv)
     auto native_devices = ccl::Device::available_devices();
     ccl::DeviceInfo di;
     bool found = false;
-    for (auto &d : native_devices)
+    for (auto &d : native_devices) {
       if (ccl::Device::string_from_type(d.type) == backend) {
         di = d;
         found = true;
         break;
       }
+    }
     CHECK(found);
     ccl::SessionParams np;
     np.device = np.denoise_device = di;
@@ -356,8 +381,9 @@ int main(int argc, char **argv)
     auto xml = root / std::filesystem::path(fixture).filename();
     normalized(std::filesystem::path(argv[2]) / fixture, xml);
     ccl::xml_read_file(reference.scene.get(), xml.string().c_str());
-    if (argc >= 6 && strcmp(argv[5], "fixture"))
+    if (argc >= 6 && strcmp(argv[5], "fixture")) {
       reference.scene->integrator->set_seed(std::stoi(argv[5]));
+    }
     reference.scene->camera->set_full_width(47);
     reference.scene->camera->set_full_height(20);
     int index = 0;
@@ -399,8 +425,9 @@ int main(int argc, char **argv)
       CHECK(a.passes == b.passes);
       printf("PASS CPU exact: %s\n", fixture);
     }
-    else
+    else {
       printf("GPU parity outputs saved: %s (policy analysis required)\n", fixture);
+    }
     OK(ccl_session_destroy(api));
   }
 }

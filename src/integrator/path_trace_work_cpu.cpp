@@ -12,7 +12,7 @@
 #endif
 
 #include "kernel/integrator/path_state.h"
-#ifdef WITH_CYCLES_DEEP_OPAQUE
+#ifdef WITH_CYCLES_DEEP
 #  include "deep/capture.h"
 #  include "kernel/deep/camera_depth.h"
 #  include "util/transform.h"
@@ -66,7 +66,7 @@ void PathTraceWorkCPU::init_execution()
 {
   /* Acquire thread globals, updating all data pointers. */
   kernel_thread_globals_ = device_->acquire_cpu_kernel_thread_globals();
-#ifdef WITH_CYCLES_DEEP_OPAQUE
+#ifdef WITH_CYCLES_DEEP
   if (deep_capture_ && deep_capture_->volume_grid()) {
     const size_t slots = kernel_thread_globals_->size() * size_t(deep_capture_->max_events());
     deep_grid_events_.resize(slots);
@@ -79,7 +79,7 @@ void PathTraceWorkCPU::deinit_execution()
 {
   device_->release_cpu_kernel_thread_globals();
   kernel_thread_globals_ = nullptr;
-#ifdef WITH_CYCLES_DEEP_OPAQUE
+#ifdef WITH_CYCLES_DEEP
   vector<KernelDeepEvent>().swap(deep_grid_events_);
   vector<KernelDeepDensity>().swap(deep_grid_density_);
 #endif
@@ -106,7 +106,7 @@ void PathTraceWorkCPU::render_samples(RenderStatistics &statistics,
       if (is_cancel_requested()) {
         return;
       }
-#ifdef WITH_CYCLES_DEEP_OPAQUE
+#ifdef WITH_CYCLES_DEEP
       /* A failed deep capture is final: stop the pass promptly. */
       if (deep_capture_ && deep_capture_->failed()) {
         return;
@@ -166,7 +166,7 @@ void PathTraceWorkCPU::render_samples_full_pipeline(ThreadKernelGlobalsCPU *kern
     if (is_cancel_requested()) {
       break;
     }
-#ifdef WITH_CYCLES_DEEP_OPAQUE
+#ifdef WITH_CYCLES_DEEP
     if (deep_capture_ && deep_capture_->failed()) {
       break;
     }
@@ -187,7 +187,7 @@ void PathTraceWorkCPU::render_samples_full_pipeline(ThreadKernelGlobalsCPU *kern
       }
     }
 
-#ifdef WITH_CYCLES_DEEP_OPAQUE
+#ifdef WITH_CYCLES_DEEP
     /* A camera sample with zero weight (outside a fisheye or mirror-ball image
      * circle) has no ray: beauty counts it and writes nothing. Without a
      * sample-count pass its sample index is the scheduled one. */
@@ -343,7 +343,7 @@ void PathTraceWorkCPU::render_samples_full_pipeline(ThreadKernelGlobalsCPU *kern
     }
     ++sample_work_tile.start_sample;
   }
-#ifdef WITH_CYCLES_DEEP_OPAQUE
+#ifdef WITH_CYCLES_DEEP
   if (deep::Capture *capture = deep_capture_; capture && capture->adaptive()) {
     const auto &film = kernel_globals->data.film;
     if (film.pass_sample_count == PASS_UNUSED || is_cancel_requested()) {

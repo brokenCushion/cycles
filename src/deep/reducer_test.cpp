@@ -1,4 +1,7 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-FileCopyrightText: 2026 Cycles Deep contributors
+ *
+ * SPDX-License-Identifier: Apache-2.0 */
+
 /* Online volume reduction against the export-time balanced tree: byte identity
  * on random fixtures (non-power-of-two counts, out-of-order, split and threaded
  * arrival, eviction, compaction and cancellation), duplicates, ledger and node
@@ -6,14 +9,14 @@
 #include "deep/capture.h"
 #include <algorithm>
 #include <array>
-#include <functional>
-#include <memory>
 #include <cmath>
 #include <cstdlib>
 #include <cstring>
 #include <filesystem>
+#include <functional>
 #include <iostream>
 #include <map>
+#include <memory>
 #include <random>
 #include <stdexcept>
 #include <string>
@@ -68,8 +71,9 @@ using namespace ccl::deep;
 namespace {
 void check_impl(const bool condition, const int line)
 {
-  if (!condition)
+  if (!condition) {
     throw std::runtime_error("reducer test failed at line " + std::to_string(line));
+  }
 }
 }  // namespace
 #define check(condition) check_impl((condition), __LINE__)
@@ -79,10 +83,12 @@ static void set_env(const char *name, const char *value)
 #ifdef _WIN32
   _putenv_s(name, value ? value : "");
 #else
-  if (value)
+  if (value) {
     setenv(name, value, 1);
-  else
+  }
+  else {
     unsetenv(name);
+  }
 #endif
 }
 
@@ -102,16 +108,21 @@ struct Fixture {
   }
 };
 
-static Fixture make_fixture(const int width, const int height, const int samples,
-                            const float error, const bool ids, const unsigned seed)
+static Fixture make_fixture(const int width,
+                            const int height,
+                            const int samples,
+                            const float error,
+                            const bool ids,
+                            const unsigned seed)
 {
   Fixture f{width, height, samples, error, ids, {}};
   std::mt19937 rng(seed);
   std::uniform_real_distribution<float> unit(0, 1);
   f.data.resize(size_t(width) * height * samples);
   for (auto &sample : f.data) {
-    if (unit(rng) < .2f)
+    if (unit(rng) < .2f) {
       continue; /* miss */
+    }
     const int volumes = int(unit(rng) * 5);
     for (int i = 0; i < volumes; ++i) {
       const float front = 1 + unit(rng) * 6;
@@ -122,8 +133,9 @@ static Fixture make_fixture(const int width, const int height, const int samples
       d.front = double(front);
       d.back = double(back);
       if (cubic) {
-        for (float &c : d.optical_depth)
+        for (float &c : d.optical_depth) {
           c = unit(rng) * .8f;
+        }
         sample.events.push_back({deep_event_pack(DEEP_VOLUME_CUBIC, object), front, back, 0, 0});
       }
       else {
@@ -148,7 +160,10 @@ static Fixture make_fixture(const int width, const int height, const int samples
 static void record(Capture &c, const Fixture &f, const int x, const int y, const int s)
 {
   const Sample &sample = f.at(x, y, s);
-  c.record_sample(x, y, uint32_t(s), {DEEP_COMPLETE, unsigned(sample.events.size()), DEEP_ERROR_NONE},
+  c.record_sample(x,
+                  y,
+                  uint32_t(s),
+                  {DEEP_COMPLETE, unsigned(sample.events.size()), DEEP_ERROR_NONE},
                   sample.events.empty() ? nullptr : sample.events.data(),
                   sample.density.empty() ? nullptr : sample.density.data());
 }
@@ -159,28 +174,44 @@ static std::filesystem::path spill_root()
     auto path = std::filesystem::temp_directory_path() /
                 ("cycles-deep-reducer-test-" + std::to_string(
 #ifdef _WIN32
-                                                    _getpid()
+                                                   _getpid()
 #else
-                                                    getpid()
+                                                   getpid()
 #endif
-                                                        ));
+                                                       ));
     std::filesystem::create_directories(path);
     return path;
   }();
   return root;
 }
 
-static std::unique_ptr<Capture> make_capture(const Fixture &f, const bool reduce,
-                                             const bool retain, const bool adaptive = false,
+static std::unique_ptr<Capture> make_capture(const Fixture &f,
+                                             const bool reduce,
+                                             const bool retain,
+                                             const bool adaptive = false,
                                              const size_t budget = 256u * 1024 * 1024)
 {
   set_env("CYCLES_DEEP_VOLUME_REDUCE", reduce ? "1" : "0");
-  auto c = std::make_unique<Capture>(f.width, f.height, f.samples, budget, 16, true, adaptive,
-                                     true, true, 2, f.error, 0, f.ids,
-                                     spill_root().string(), 0, retain);
+  auto c = std::make_unique<Capture>(f.width,
+                                     f.height,
+                                     f.samples,
+                                     budget,
+                                     16,
+                                     true,
+                                     adaptive,
+                                     true,
+                                     true,
+                                     2,
+                                     f.error,
+                                     0,
+                                     f.ids,
+                                     spill_root().string(),
+                                     0,
+                                     retain);
   set_env("CYCLES_DEEP_VOLUME_REDUCE", nullptr);
-  if (f.ids)
+  if (f.ids) {
     c->set_object_manifest({{11u, "a"}, {22u, "b"}});
+  }
   check(c->reducing() == reduce);
   return c;
 }
@@ -191,24 +222,29 @@ static Image export_image(const Capture &c)
   Image image(size_t(c.width()) * c.height());
   for (int y = c.height() - 1; y >= 0; --y) {
     c.begin_export_row(y);
-    for (int x = 0; x < c.width(); ++x)
+    for (int x = 0; x < c.width(); ++x) {
       image[size_t(y) * c.width() + x] = c.reconstruct_volume_pixel(x, y);
+    }
     c.end_export_row(y);
   }
   return image;
 }
 static bool identical(const Image &a, const Image &b)
 {
-  if (a.size() != b.size())
+  if (a.size() != b.size()) {
     return false;
+  }
   for (size_t i = 0; i < a.size(); ++i) {
-    if (a[i].size() != b[i].size())
+    if (a[i].size() != b[i].size()) {
       return false;
+    }
     for (size_t j = 0; j < a[i].size(); ++j) {
       const auto &p = a[i][j], &q = b[i][j];
       if (std::memcmp(&p.front, &q.front, 8) || std::memcmp(&p.back, &q.back, 8) ||
           std::memcmp(&p.alpha, &q.alpha, 8) || p.object != q.object || p.facing != q.facing)
+      {
         return false;
+      }
     }
   }
   return true;
@@ -217,14 +253,21 @@ static bool identical(const Image &a, const Image &b)
 enum class Order { Forward, Reverse, Shuffled, MissesFirst, Passes, Threads };
 
 /* Feeds every (pixel, sample) of the fixture in the given arrival order. */
-static void feed(Capture &c, const Fixture &f, const Order order, const unsigned seed,
-                 const bool evict = false, const std::function<void()> &pass_end = {})
+static void feed(Capture &c,
+                 const Fixture &f,
+                 const Order order,
+                 const unsigned seed,
+                 const bool evict = false,
+                 const std::function<void()> &pass_end = {})
 {
   std::vector<std::array<int, 3>> items;
-  for (int y = 0; y < f.height; ++y)
-    for (int x = 0; x < f.width; ++x)
-      for (int s = 0; s < f.samples; ++s)
+  for (int y = 0; y < f.height; ++y) {
+    for (int x = 0; x < f.width; ++x) {
+      for (int s = 0; s < f.samples; ++s) {
         items.push_back({x, y, s});
+      }
+    }
+  }
   std::mt19937 rng(seed);
   switch (order) {
     case Order::Forward:
@@ -247,10 +290,13 @@ static void feed(Capture &c, const Fixture &f, const Order order, const unsigned
       int start = 0, size = 1;
       while (start < f.samples) {
         const int end = std::min(f.samples, start + size);
-        for (int y = 0; y < f.height; ++y)
-          for (int x = 0; x < f.width; ++x)
-            for (int s = start; s < end; ++s)
+        for (int y = 0; y < f.height; ++y) {
+          for (int x = 0; x < f.width; ++x) {
+            for (int s = start; s < end; ++s) {
               ordered.push_back({x, y, s});
+            }
+          }
+        }
         start = end;
         size = std::min(size * 2, 16);
         ordered.push_back({-1, -1, -1}); /* pass boundary */
@@ -261,62 +307,73 @@ static void feed(Capture &c, const Fixture &f, const Order order, const unsigned
   }
   if (order == Order::Threads) {
     std::vector<std::thread> threads;
-    for (int t = 0; t < 4; ++t)
+    for (int t = 0; t < 4; ++t) {
       threads.emplace_back([&, t] {
-        for (size_t i = t; i < items.size(); i += 4)
+        for (size_t i = t; i < items.size(); i += 4) {
           record(c, f, items[i][0], items[i][1], items[i][2]);
+        }
       });
-    for (auto &thread : threads)
+    }
+    for (auto &thread : threads) {
       thread.join();
+    }
     return;
   }
   size_t n = 0;
   for (const auto &item : items) {
     if (item[0] < 0) {
-      if (evict)
+      if (evict) {
         ReducerTestAccess::evict_all(c);
-      if (pass_end)
+      }
+      if (pass_end) {
         pass_end();
+      }
       continue;
     }
     record(c, f, item[0], item[1], item[2]);
-    if (evict && ++n % 7 == 0)
+    if (evict && ++n % 7 == 0) {
       ReducerTestAccess::evict_all(c);
+    }
   }
 }
 
 static std::vector<double> probes()
 {
   std::vector<double> z;
-  for (int i = 0; i <= 400; ++i)
+  for (int i = 0; i <= 400; ++i) {
     z.push_back(.5 + 13.0 * (i + .37) / 401);
+  }
   return z;
 }
 
 /* Exact mixture transmittance of the accepted samples (linear-in-depth optical
  * depth for constant intervals; cubic Bernstein integral for cubic cells). */
-static double oracle(const Fixture &f, const int x, const int y, const int population,
-                     const double z)
+static double oracle(
+    const Fixture &f, const int x, const int y, const int population, const double z)
 {
   double sum = 0;
   for (int s = 0; s < population; ++s) {
     const Sample &sample = f.at(x, y, s);
     double tau = 0, surface = 1, opaque = INFINITY;
-    for (const auto &e : sample.events)
-      if (deep_event_type(e) == DEEP_SURFACE && e.surface_alpha == 1)
+    for (const auto &e : sample.events) {
+      if (deep_event_type(e) == DEEP_SURFACE && e.surface_alpha == 1) {
         opaque = std::min(opaque, double(e.front));
+      }
+    }
     for (size_t i = 0; i < sample.events.size(); ++i) {
       const auto &e = sample.events[i];
       if (deep_event_type(e) == DEEP_SURFACE) {
-        if (double(e.front) <= z && double(e.front) <= opaque)
+        if (double(e.front) <= z && double(e.front) <= opaque) {
           surface *= 1 - double(e.surface_alpha);
+        }
         continue;
       }
       const auto &d = sample.density[i];
       const double front = d.front, back = d.back;
       const double end = std::min({z, back, opaque});
-      if (end <= front)
+      if (end <= front) {
         continue;
+      }
       const double t = (end - front) / (back - front);
       if (deep_event_type(e) == DEEP_VOLUME) {
         tau += t * (f.error > 0 ? double(d.optical_depth[0]) + double(d.optical_depth[1]) :
@@ -325,8 +382,8 @@ static double oracle(const Fixture &f, const int x, const int y, const int popul
       else {
         /* Integral of the cubic Bernstein density (controls are cell optical
          * depths): integral_0^t B(u) du, with mean = total cell depth. */
-        const double b[4] = {d.optical_depth[0], d.optical_depth[1], d.optical_depth[2],
-                             d.optical_depth[3]};
+        const double b[4] = {
+            d.optical_depth[0], d.optical_depth[1], d.optical_depth[2], d.optical_depth[3]};
         const double u = t, v = 1 - t;
         /* Antiderivatives of the degree-3 Bernstein basis (each integrates to 1/4). */
         const double i0 = (1 - std::pow(v, 4)) / 4, i3 = std::pow(u, 4) / 4;
@@ -351,20 +408,27 @@ int run_reducer_tests()
     /* 1. Byte identity, every arrival order, strict and numeric, IDs. */
     const int counts[] = {9, 12, 16, 17, 31, 64, 100, 128};
     unsigned seed = 1;
-    for (const int samples : counts)
-      for (const float error : {0.f, 1e-4f})
+    for (const int samples : counts) {
+      for (const float error : {0.f, 1e-4f}) {
         for (const bool ids : {false, true}) {
           /* Strict leaves run the one-ray fit (slow): fewer strict/ID cases. */
           if ((ids && samples > 31) || (error == 0 && samples > 17 && samples != 100) ||
               (ids && error == 0 && samples > 12))
+          {
             continue;
+          }
           const Fixture f = make_fixture(3, 2, samples, error, ids, seed++);
           auto reference = make_capture(f, false, true);
           feed(*reference, f, Order::Forward, 0);
           check(reference->finalize());
           const Image expected = export_image(*reference);
-          for (const Order order : {Order::Forward, Order::Reverse, Order::Shuffled,
-                                    Order::MissesFirst, Order::Passes, Order::Threads})
+          for (const Order order : {Order::Forward,
+                                    Order::Reverse,
+                                    Order::Shuffled,
+                                    Order::MissesFirst,
+                                    Order::Passes,
+                                    Order::Threads})
+          {
             for (const bool retain : {false, true}) {
               auto online = make_capture(f, true, retain);
               feed(*online, f, order, seed * 7 + int(order));
@@ -376,9 +440,12 @@ int run_reducer_tests()
               check(identical({early}, {actual[size_t(1) * f.width + 1]}));
               ++identity_cases;
             }
+          }
           std::cout << "identity samples=" << samples << " error=" << error << " ids=" << ids
                     << std::endl;
         }
+      }
+    }
     /* 1b. A same-capture validation companion (compact output baseline)
      * exports the reduced frame twice; both passes are identical. */
     {
@@ -399,8 +466,8 @@ int run_reducer_tests()
     /* 2. Eviction to the node stream, reload, compaction at pass ends and a
      * cancelled compaction keep bytes identical. */
     for (const int samples : {17, 40}) {
-      const Fixture f = make_fixture(2, 66, samples, samples == 17 ? 0.f : 1e-4f, false,
-                                     900 + samples);
+      const Fixture f = make_fixture(
+          2, 66, samples, samples == 17 ? 0.f : 1e-4f, false, 900 + samples);
       auto reference = make_capture(f, false, true);
       feed(*reference, f, Order::Forward, 0);
       const Image expected = export_image(*reference);
@@ -413,8 +480,9 @@ int run_reducer_tests()
         });
         const auto stats = ReducerTestAccess::statistics(*online);
         check(stats.evicted_nodes > 0 && stats.reloaded_nodes > 0);
-        if (!cancel)
+        if (!cancel) {
           check(stats.compactions > 0);
+        }
         check(online->finalize());
         check(identical(export_image(*online), expected));
         ++identity_cases;
@@ -436,8 +504,9 @@ int run_reducer_tests()
       check(!c->finalize());
       /* A sample covered by a merged node is also a duplicate. */
       auto merged = make_capture(f, true, false);
-      for (int s = 0; s < 4; ++s)
+      for (int s = 0; s < 4; ++s) {
         record(*merged, f, 1, 0, s);
+      }
       record(*merged, f, 1, 0, 1);
       check(merged->failed());
       check(std::string(merged->error_message()).find("sample 1") != std::string::npos);
@@ -446,14 +515,16 @@ int run_reducer_tests()
     {
       const Fixture f = make_fixture(1, 1, 16, 0.f, false, 78);
       auto c = make_capture(f, true, false);
-      for (int s = 0; s < 15; ++s)
+      for (int s = 0; s < 15; ++s) {
         record(*c, f, 0, 0, s);
+      }
       check(!c->finalize());
       record(*c, f, 0, 0, 15);
       check(c->finalize());
       auto adaptive = make_capture(f, true, false, true);
-      for (int s = 0; s < 5; ++s)
+      for (int s = 0; s < 5; ++s) {
         record(*adaptive, f, 0, 0, s == 4 ? 7 : s);
+      }
       adaptive->set_population(0, 0, 5);
       check(!adaptive->finalize()); /* five accepted, but sample 4 missing */
     }
@@ -479,11 +550,12 @@ int run_reducer_tests()
     /* 6. Node limit failure is explicit, with numbers. */
     {
       Fixture f = make_fixture(1, 1, 16, 0.f, false, 80);
-      for (auto &s : f.data)
+      for (auto &s : f.data) {
         if (s.events.empty()) {
           s.events.push_back({deep_event_pack(DEEP_VOLUME, 0), 2, 3, 0, .5f});
           s.density.push_back({});
         }
+      }
       auto c = make_capture(f, true, false);
       ReducerTestAccess::node_limit(*c, 1);
       feed(*c, f, Order::Forward, 0);
@@ -498,10 +570,13 @@ int run_reducer_tests()
       const Fixture f = make_fixture(4, 4, 32, 0.f, false, 81);
       {
         auto c = make_capture(f, true, false);
-        for (int s = 0; s < 9; ++s)
-          for (int y = 0; y < 4; ++y)
-            for (int x = 0; x < 4; ++x)
+        for (int s = 0; s < 9; ++s) {
+          for (int y = 0; y < 4; ++y) {
+            for (int x = 0; x < 4; ++x) {
               record(*c, f, x, y, s);
+            }
+          }
+        }
         ReducerTestAccess::evict_all(*c);
         check(ReducerTestAccess::statistics(*c).file_bytes > 0);
       }
@@ -514,7 +589,7 @@ int run_reducer_tests()
       auto c = make_capture(f, true, false, true);
       auto raw = make_capture(f, false, true, true);
       const int populations[] = {1, 2, 9, 16, 33, 50, 63, 64};
-      for (int y = 0; y < 2; ++y)
+      for (int y = 0; y < 2; ++y) {
         for (int x = 0; x < 4; ++x) {
           const int population = populations[y * 4 + x];
           for (int s = population - 1; s >= 0; --s) {
@@ -524,14 +599,15 @@ int run_reducer_tests()
           c->set_population(x, y, population);
           raw->set_population(x, y, population);
         }
+      }
       check(c->finalize() && raw->finalize());
       const Image online = export_image(*c), reference = export_image(*raw);
       /* Both trees take their levels from the sample cap: byte-identical. */
       check(identical(online, reference));
       const double bound = error_budget(error).effective;
       adaptive_bound = std::max(adaptive_bound, bound);
-      for (int y = 0; y < 2; ++y)
-        for (int x = 0; x < 4; ++x)
+      for (int y = 0; y < 2; ++y) {
+        for (int x = 0; x < 4; ++x) {
           for (const double z : probes()) {
             const double exact = oracle(f, x, y, populations[y * 4 + x], z);
             const double a = interval_transmittance(online[size_t(y) * 4 + x], z);
@@ -541,6 +617,8 @@ int run_reducer_tests()
             check(std::abs(b - exact) <= bound);
             ++oracle_checks;
           }
+        }
+      }
     }
     /* 9. Parallel host ingest (the GPU consume path): 1, 3 and 8 workers,
      * one-record and default chunks, retained raw records, a small RAM share
@@ -548,20 +626,21 @@ int run_reducer_tests()
      * at every pass end): byte-identical to the raw reference. */
     size_t ingest_cases = 0;
     for (const float error : {0.f, 1e-4f}) {
-      const Fixture f = make_fixture(3, 66, error == 0 ? 17 : 40, error, error > 0,
-                                     1200 + int(error * 1e4f));
+      const Fixture f = make_fixture(
+          3, 66, error == 0 ? 17 : 40, error, error > 0, 1200 + int(error * 1e4f));
       auto reference = make_capture(f, false, true);
       feed(*reference, f, Order::Forward, 0);
       const Image expected = export_image(*reference);
-      for (const unsigned threads : {1u, 3u, 8u})
-        for (const bool tiny : {false, true})
+      for (const unsigned threads : {1u, 3u, 8u}) {
+        for (const bool tiny : {false, true}) {
           for (const bool retain : {false, true}) {
-            if (error == 0 && (threads == 3 || retain))
+            if (error == 0 && (threads == 3 || retain)) {
               continue; /* strict leaves are slow: fewer cases */
+            }
             auto online = make_capture(f, true, retain);
             /* Strict nodes are large: a row's nodes must still fit the share. */
-            const uint64_t small =
-                2 * ReducerTestAccess::fixed_bytes(*online) + (error == 0 ? 1024 : 96) * 1024;
+            const uint64_t small = 2 * ReducerTestAccess::fixed_bytes(*online) +
+                                   (error == 0 ? 1024 : 96) * 1024;
             ReducerTestAccess::rebuild(*online, small, ReducerTestAccess::step(*online));
             ReducerTestAccess::compaction_threshold(*online, 0);
             set_env("CYCLES_DEEP_INGEST_CHUNK", tiny ? "1" : nullptr);
@@ -582,6 +661,8 @@ int run_reducer_tests()
                       << " sweeps=" << stats.sweeps << " compactions=" << stats.compactions
                       << "\n";
           }
+        }
+      }
     }
     /* 10. CPU-like concurrent ingest under a small share: render threads run
      * cooperative eviction sweeps; bytes identical, sweeps observed. */
@@ -615,16 +696,22 @@ int run_reducer_tests()
         set_env("CYCLES_DEEP_INGEST_CHUNK", "1");
         c->set_ingest_threads(6);
         set_env("CYCLES_DEEP_INGEST_CHUNK", nullptr);
-        for (int s = 0; s < 20; ++s)
-          for (int y = 0; y < f.height; ++y)
-            for (int x = 0; x < f.width; ++x)
+        for (int s = 0; s < 20; ++s) {
+          for (int y = 0; y < f.height; ++y) {
+            for (int x = 0; x < f.width; ++x) {
               record(*c, f, x, y, s);
+            }
+          }
+        }
         c->end_pass();
         ReducerTestAccess::evict_all(*c);
-        for (int s = 20; s < 32; ++s)
-          for (int y = 0; y < f.height; ++y)
-            for (int x = 0; x < f.width; ++x)
+        for (int s = 20; s < 32; ++s) {
+          for (int y = 0; y < f.height; ++y) {
+            for (int x = 0; x < f.width; ++x) {
               record(*c, f, x, y, s);
+            }
+          }
+        }
         /* No drain: the destructor discards and joins. */
       }
       check(std::filesystem::is_empty(spill_root()));
@@ -645,10 +732,13 @@ int run_reducer_tests()
             message.find("pixel 1,0, sample 5") != std::string::npos);
       auto incomplete = make_capture(f, true, false);
       incomplete->set_ingest_threads(2);
-      for (int s = 0; s < 16; ++s)
-        for (int x = 0; x < 2; ++x)
-          if (!(x == 0 && s == 9))
+      for (int s = 0; s < 16; ++s) {
+        for (int x = 0; x < 2; ++x) {
+          if (!(x == 0 && s == 9)) {
             record(*incomplete, f, x, 0, s);
+          }
+        }
+      }
       check(!incomplete->finalize() && !incomplete->failed());
       const std::string missing = incomplete->error_message();
       check(missing.find("accepted 31 of 32") != std::string::npos &&
@@ -661,9 +751,11 @@ int run_reducer_tests()
       auto c = make_capture(f, true, false);
       const uint64_t fixed = ReducerTestAccess::fixed_bytes(*c);
       ReducerTestAccess::rebuild(*c, 2 * fixed + 4096, ReducerTestAccess::step(*c));
-      for (int y = 0; y < f.height && !c->failed(); ++y)
-        for (int x = 0; x < f.width; ++x)
+      for (int y = 0; y < f.height && !c->failed(); ++y) {
+        for (int x = 0; x < f.width; ++x) {
           record(*c, f, x, y, 0);
+        }
+      }
       check(c->failed());
       const std::string message = c->error_message();
       std::cout << "table failure: " << message << "\n";
@@ -678,10 +770,12 @@ int run_reducer_tests()
       const uint64_t one = ReducerTestAccess::decode_bytes(*c, 100);
       std::cout << "export decode scratch: large stream " << big << " bytes, 100-byte stream "
                 << one << " bytes (compression " << c->spill_compression() << ")\n";
-      if (c->spill_compression())
+      if (c->spill_compression()) {
         check(big > 2u * 1024 * 1024 && big < 4u * 1024 * 1024 && one < big);
-      else
+      }
+      else {
         check(big == 0);
+      }
     }
     std::cout << "Parallel ingest and eviction: " << ingest_cases
               << " byte-identity cases; destruction, duplicate, completion, table and decode "

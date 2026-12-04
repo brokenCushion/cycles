@@ -24,6 +24,10 @@ def git(*args):
     return subprocess.check_output(['git', '-C', str(ROOT), *args])
 
 
+# The former guard remains in source snapshots read from the archive tag.
+DEEP_GUARDS = (b'WITH_CYCLES_DEEP', b'WITH_CYCLES_DEEP_OPAQUE')
+
+
 def without_deep_blocks(source):
     """Exclude only explicitly guarded deep host/scheduling code, keep all else."""
     output, depth = [], 0
@@ -33,7 +37,7 @@ def without_deep_blocks(source):
             if directive:
                 depth += -1 if directive[1] == b'endif' else 1
             continue
-        if directive and directive[1] == b'ifdef' and directive[2].strip() == b'WITH_CYCLES_DEEP_OPAQUE':
+        if directive and directive[1] == b'ifdef' and directive[2].strip() in DEEP_GUARDS:
             depth = 1
         else:
             output.append(line)
@@ -70,7 +74,8 @@ def beauty_identity(commit):
             source = git('show', commit + ':' + path)
             # Only this exact host validation hook is excluded. Existing Session
             # code and any change to its beauty/sampling body retain their hash.
-            source = source.replace(b"#ifdef WITH_CYCLES_DEEP_OPAQUE\n  if (params.deep.enabled && scene->params.shadingsystem == SHADINGSYSTEM_OSL) {\n    validate_deep_osl(scene.get());\n  }\n#endif\n", b'')
+            for guard in DEEP_GUARDS:
+                source = source.replace(b"#ifdef " + guard + b"\n  if (params.deep.enabled && scene->params.shadingsystem == SHADINGSYSTEM_OSL) {\n    validate_deep_osl(scene.get());\n  }\n#endif\n", b'')
             files[path] = hashlib.sha1(b'blob '+str(len(source)).encode()+b'\0'+source).hexdigest()
         elif path in ('src/scene/osl.cpp', 'src/scene/osl.h', 'src/scene/shader.h',
                       'src/kernel/osl/services.cpp', 'src/kernel/osl/closures.cpp',
@@ -94,7 +99,7 @@ def beauty_identity(commit):
             # Preserve the original Git blob identity when a deep-only block is added.
             files[path] = hashlib.sha1(b'blob '+str(len(source)).encode()+b'\0'+source).hexdigest()
         elif path == 'src/kernel/device/optix/CMakeLists.txt':
-            source = re.sub(rb'(?ms)^([ ]*)if\(WITH_CYCLES_DEEP_OPAQUE\)\n.*?^\1endif\(\)\n',
+            source = re.sub(rb'(?ms)^([ ]*)if\(WITH_CYCLES_DEEP(?:_OPAQUE)?\)\n.*?^\1endif\(\)\n',
                             b'', git('show', commit + ':' + path))
             files[path] = hashlib.sha1(b'blob '+str(len(source)).encode()+b'\0'+source).hexdigest()
         else:

@@ -245,7 +245,7 @@ ccl_device void svm_eval_nodes(KernelGlobals kg,
       IF_KERNEL_NODES_FEATURE(VOLUME)
       {
 #ifdef __VOLUME__
-#ifdef WITH_CYCLES_DEEP_OPAQUE
+#ifdef WITH_CYCLES_DEEP
         if constexpr (node_feature_mask & (1u << 31)) {
           SVMNodeAttr node = svm_node_get<SVMNodeAttr>(kg, &offset);
           node.bump_filter_width = __uint_as_float(0);

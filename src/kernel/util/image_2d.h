@@ -72,7 +72,7 @@ ccl_device_forceinline bool kernel_image_tile_wrap(const ExtensionType extension
 }
 
 /* From UV coordinates in 0..1 range, compute tile and pixel coordinates. */
-#ifdef WITH_CYCLES_DEEP_OPAQUE
+#ifdef WITH_CYCLES_DEEP
 template<bool deep_mip = false>
 #endif
 ccl_device_forceinline KernelTileDescriptor
@@ -82,7 +82,7 @@ kernel_image_tile_map(KernelGlobals kg,
                       const uint image_texture_id,
                       const dual2 uv,
                       ccl_private float2 &xy
-#ifdef WITH_CYCLES_DEEP_OPAQUE
+#ifdef WITH_CYCLES_DEEP
                       , const int deep_level = 0
 #endif
                       )
@@ -118,7 +118,7 @@ kernel_image_tile_map(KernelGlobals kg,
   }
   flevel += kernel_data.image.mip_bias;
   const int level =
-#ifdef WITH_CYCLES_DEEP_OPAQUE
+#ifdef WITH_CYCLES_DEEP
       deep_mip ? deep_level :
 #endif
       clamp(int(flevel), 0, tex.tile_levels - 1);

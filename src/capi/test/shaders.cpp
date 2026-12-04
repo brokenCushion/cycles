@@ -1,4 +1,7 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-FileCopyrightText: 2026 Cycles Deep contributors
+ *
+ * SPDX-License-Identifier: Apache-2.0 */
+
 /* Native XML loader is the independent reference; no renderer implementation edits. */
 #include "../cycles_c.cpp"
 #include "app/cycles_xml.cpp"
@@ -17,15 +20,19 @@
 static void attributes(ccl_node *n, ccl::xml_node xml)
 {
   for (auto a : xml.attributes()) {
-    if (!strcmp(a.name(), "name") || !strcmp(a.name(), "src"))
+    if (!strcmp(a.name(), "name") || !strcmp(a.name(), "src")) {
       continue;
+    }
     const ccl::SocketType *s = nullptr;
-    for (const auto &candidate : n->native->type->inputs)
-      if (ccl::string_iequals(candidate.name.string(), a.name()))
+    for (const auto &candidate : n->native->type->inputs) {
+      if (ccl::string_iequals(candidate.name.string(), a.name())) {
         s = &candidate;
+      }
+    }
     /* The native XML reader ignores legacy/unknown attributes (e.g. math type). */
-    if (!s)
+    if (!s) {
       continue;
+    }
     const char *key = text(s->name);
     std::string value = a.value();
     std::replace(value.begin(), value.end(), ',', ' ');
@@ -62,18 +69,21 @@ static void equal_graphs(ccl::ShaderGraph *a, ccl::ShaderGraph *b)
     for (size_t j = 0; j < x->type->inputs.size(); ++j) {
       const auto &s = x->type->inputs[j], &t = y->type->inputs[j];
       CHECK(s.name == t.name && s.type == t.type);
-      if (s.type != ccl::SocketType::CLOSURE)
+      if (s.type != ccl::SocketType::CLOSURE) {
         CHECK(x->equals_value(*y, s));
+      }
     }
     CHECK(x->inputs.size() == y->inputs.size() && x->outputs.size() == y->outputs.size());
-    for (size_t j = 0; j < x->outputs.size(); ++j)
+    for (size_t j = 0; j < x->outputs.size(); ++j) {
       CHECK(x->outputs[j]->socket_type.name == y->outputs[j]->socket_type.name &&
             x->outputs[j]->type() == y->outputs[j]->type());
+    }
     for (size_t j = 0; j < x->inputs.size(); ++j) {
       auto *p = x->inputs[j]->link, *q = y->inputs[j]->link;
       CHECK(bool(p) == bool(q));
-      if (p)
+      if (p) {
         CHECK(p->parent->id == q->parent->id && p->socket_type.name == q->socket_type.name);
+      }
     }
   }
 }
@@ -87,8 +97,9 @@ static std::string canonical(ccl_node *n,
     ccl_socket_desc d{};
     d.size = sizeof(d);
     CHECK(ccl_node_socket_info(n, direction, i, &d) == CCL_SUCCESS);
-    if (ccl::string_iequals(d.name, xml_name))
+    if (ccl::string_iequals(d.name, xml_name)) {
       return d.name;
+    }
   }
   CHECK(false);
   return "";
@@ -99,8 +110,8 @@ static int xml_fixture(ccl_scene *scene, const std::filesystem::path &path)
   CHECK(doc.load_file(path.string().c_str()));
   /* Legacy examples use comma-separated volume colors. The current XML volume
    * validator requires whitespace; normalize separators in the test DOM only. */
-  for (auto graph : doc.child("cycles").children())
-    for (auto node : graph.children())
+  for (auto graph : doc.child("cycles").children()) {
+    for (auto node : graph.children()) {
       for (auto a : node.attributes()) {
         if (!strcmp(a.name(), "color") || !strcmp(a.name(), "color1") ||
             !strcmp(a.name(), "color2"))
@@ -110,10 +121,13 @@ static int xml_fixture(ccl_scene *scene, const std::filesystem::path &path)
           a.set_value(value.c_str());
         }
       }
+    }
+  }
   int checked = 0;
   for (auto xml : doc.child("cycles").children()) {
-    if (strcmp(xml.name(), "shader") && strcmp(xml.name(), "background"))
+    if (strcmp(xml.name(), "shader") && strcmp(xml.name(), "background")) {
       continue;
+    }
     auto *reference = scene->native->create_node<ccl::Shader>();
     ccl::XMLReadState state;
     state.scene = scene->native;
@@ -125,8 +139,9 @@ static int xml_fixture(ccl_scene *scene, const std::filesystem::path &path)
     CHECK(ccl_shader_graph_output(g, &nodes["output"]) == CCL_SUCCESS);
     for (auto item : xml.children()) {
       std::string type = item.name();
-      if (type.empty())
+      if (type.empty()) {
         continue;
+      }
       if (type == "connect") {
         std::istringstream f(item.attribute("from").value()), t(item.attribute("to").value());
         std::string fn, fs, tn, ts;
@@ -145,8 +160,9 @@ static int xml_fixture(ccl_scene *scene, const std::filesystem::path &path)
           CHECK(ccl_shader_graph_add_osl(g, file.string().c_str(), name, &n) == CCL_SUCCESS);
         }
         else {
-          if (type == "background")
+          if (type == "background") {
             type = "background_shader";
+          }
           CHECK(ccl_shader_graph_add(g, type.c_str(), name, &n) == CCL_SUCCESS);
         }
         attributes(n, item);

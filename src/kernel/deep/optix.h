@@ -1,4 +1,7 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-FileCopyrightText: 2026 Cycles Deep contributors
+ *
+ * SPDX-License-Identifier: Apache-2.0 */
+
 #pragma once
 #include "kernel/deep/types.h"
 CCL_NAMESPACE_BEGIN
@@ -18,7 +21,8 @@ struct KernelDeepParamsOptiX {
   int tile_count, media_count, sample_limit;
   KernelDeepHit *hits;
 };
-static_assert(sizeof(KernelDeepParamsOptiX) == 112, "OptiX deep launch ABI must match host/device");
+static_assert(sizeof(KernelDeepParamsOptiX) == 112,
+              "OptiX deep launch ABI must match host/device");
 
 /* Deep's private SBT replaces the native volume slot; trace offsets are 4 bits. */
 constexpr int DEEP_OPTIX_ALL_HIT_OFFSET = 3;

@@ -85,14 +85,14 @@ ccl_device_noinline T kernel_image_interp_bicubic(const ccl_global KernelImageIn
                          g1x * ccl_gpu_image_object_read_2D<T>(tex, x1, y1));
 }
 
-#ifdef WITH_CYCLES_DEEP_OPAQUE
+#ifdef WITH_CYCLES_DEEP
 template<bool deep_mip = false>
 #endif
 ccl_device float4 kernel_image_interp(KernelGlobals kg,
                                       ccl_private ShaderData *sd,
                                       const int image_texture_id,
                                       dual2 uv
-#ifdef WITH_CYCLES_DEEP_OPAQUE
+#ifdef WITH_CYCLES_DEEP
                                       , const int deep_level = 0
 #endif
                                       )
@@ -114,12 +114,12 @@ ccl_device float4 kernel_image_interp(KernelGlobals kg,
     /* Tile mapping */
     float2 xy = zero_float2();
     const KernelTileDescriptor tile_descriptor = kernel_image_tile_map
-#ifdef WITH_CYCLES_DEEP_OPAQUE
+#ifdef WITH_CYCLES_DEEP
         <deep_mip>
 #endif
         (
         kg, sd, tex, image_texture_id, uv, xy
-#ifdef WITH_CYCLES_DEEP_OPAQUE
+#ifdef WITH_CYCLES_DEEP
         , deep_level
 #endif
         );

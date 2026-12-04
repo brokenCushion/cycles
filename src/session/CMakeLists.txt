@@ -36,7 +36,7 @@ set(LIB
   PUBLIC cycles_util
 )
 
-if(WITH_CYCLES_DEEP_OPAQUE)
+if(WITH_CYCLES_DEEP)
   list(APPEND SRC deep.cpp)
   list(APPEND SRC_HEADERS deep.h)
 endif()

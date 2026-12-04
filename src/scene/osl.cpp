@@ -570,7 +570,7 @@ const char *OSLManager::shader_load_bytecode(const string &hash, const string &b
   info.has_surface_emission = (bytecode.find("\"emission\"") != string::npos);
   info.has_surface_transparent = (bytecode.find("\"transparent\"") != string::npos);
   info.has_surface_bssrdf = (bytecode.find("\"bssrdf\"") != string::npos);
-#ifdef WITH_CYCLES_DEEP_OPAQUE
+#ifdef WITH_CYCLES_DEEP
   info.deep_features = deep::osl_features(bytecode);
 #endif
 
@@ -1121,7 +1121,7 @@ void OSLCompiler::add(ShaderNode *node, const char *name, bool isfilepath)
   /* test if we shader contains specific closures */
   OSLShaderInfo *info = scene->osl_manager->shader_loaded_info(name);
 
-#ifdef WITH_CYCLES_DEEP_OPAQUE
+#ifdef WITH_CYCLES_DEEP
   if (current_type == SHADER_TYPE_SURFACE || current_type == SHADER_TYPE_VOLUME) {
     if (info) {
       current_shader->deep_osl_features.merge(info->deep_features);
@@ -1550,7 +1550,7 @@ OSL::ShaderGroupRef OSLCompiler::compile_type(Shader *shader, ShaderGraph *graph
 void OSLCompiler::compile(Shader *shader)
 {
   if (shader->is_modified()) {
-#ifdef WITH_CYCLES_DEEP_OPAQUE
+#ifdef WITH_CYCLES_DEEP
     shader->deep_osl_features = {};
 #endif
     ShaderGraph *graph = shader->graph.get();

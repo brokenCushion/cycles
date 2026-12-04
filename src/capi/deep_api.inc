@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: Apache-2.0 */
-#ifdef WITH_CYCLES_DEEP_OPAQUE
+#ifdef WITH_CYCLES_DEEP
 struct ccl_deep_tile {
   const ccl::OutputDriver::DeepTile &native;
   int row = -1, cached_x = -1, cached_y = -1;
@@ -82,7 +82,7 @@ ccl_status CCL_CALL ccl_session_set_deep_output(ccl_session *s,
                                                 void *user)
 {
   return session_access(s, [&]() -> ccl_status {
-#ifdef WITH_CYCLES_DEEP_OPAQUE
+#ifdef WITH_CYCLES_DEEP
     if (p && (p->size < sizeof(*p) || !fn || p->samples < 0 ||
               p->samples > ccl::Integrator::MAX_SAMPLES || p->max_events <= 0 ||
               !p->memory_bytes || p->memory_bytes > SIZE_MAX || !std::isfinite(p->error) ||
@@ -130,7 +130,7 @@ ccl_status CCL_CALL ccl_deep_tile_get_pixel(ccl_deep_tile *tile,
   /* This is the sole callback-safe reader; no session mutex or host callback runs here. */
   error_message[0] = 0;
   try {
-#ifdef WITH_CYCLES_DEEP_OPAQUE
+#ifdef WITH_CYCLES_DEEP
     if (!tile || tile != active_deep_tile || !in_callback || !count || !accepted ||
         (!samples && capacity) || x < 0 || y < 0 || x >= tile->native.width ||
         y >= tile->native.height)

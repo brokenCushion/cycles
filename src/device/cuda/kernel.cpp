@@ -17,7 +17,7 @@ void CUDADeviceKernels::load(CUDADevice *device)
     CUDADeviceKernel &kernel = kernels_[i];
 
     bool load = device_kernel_has_gpu_function((DeviceKernel)i);
-#ifdef WITH_CYCLES_DEEP_OPAQUE
+#ifdef WITH_CYCLES_DEEP
     load |= i == DEVICE_KERNEL_DEEP_SURFACE;
 #endif
     if (!load) {

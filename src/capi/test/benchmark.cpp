@@ -1,4 +1,7 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-FileCopyrightText: 2026 Cycles Deep contributors
+ *
+ * SPDX-License-Identifier: Apache-2.0 */
+
 #include "../cycles_c.h"
 #include "scene/camera.h"
 #include <algorithm>
@@ -63,32 +66,41 @@ int main(int argc, char **argv)
   TEST_CHECK(socket);
   constexpr int count = 1000000, rounds = 9;
   std::array<std::vector<double>, 3> samples;
-  for (int round = -1; round < rounds; ++round)
+  for (int round = -1; round < rounds; ++round) {
     for (int order = 0; order < 3; ++order) {
       int which = (order + (round < 0 ? 0 : round)) % 3;
       int32_t status = 0;
       auto start = std::chrono::steady_clock::now();
-      if (which == 0)
-        for (int i = 0; i < count; ++i)
+      if (which == 0) {
+        for (int i = 0; i < count; ++i) {
           native.set(*socket, float(i & 1));
-      if (which == 1)
-        for (int i = 0; i < count; ++i)
+        }
+      }
+      if (which == 1) {
+        for (int i = 0; i < count; ++i) {
           status |= ccl_node_set_float(camera, "fov", float(i & 1));
-      if (which == 2)
-        for (int i = 0; i < count; ++i)
+        }
+      }
+      if (which == 2) {
+        for (int i = 0; i < count; ++i) {
           status |= ccl_node_set_float_id(camera, id, float(i & 1));
+        }
+      }
       auto end = std::chrono::steady_clock::now();
       TEST_CHECK(status == 0);
-      if (which == 0)
+      if (which == 0) {
         TEST_CHECK(native.get_float(*socket) == 1.0f);
+      }
       else {
         float v;
         TEST_CHECK(ccl_node_get_float_id(camera, id, &v) == CCL_SUCCESS && v == 1.0f);
       }
-      if (round >= 0)
+      if (round >= 0) {
         samples[which].push_back(std::chrono::duration<double, std::nano>(end - start).count() /
                                  count);
+      }
     }
+  }
   FILE *out = std::fopen(argv[3], "w");
   TEST_CHECK(out);
   std::fprintf(out,
@@ -106,8 +118,9 @@ int main(int argc, char **argv)
                  sorted[rounds / 2],
                  sorted.front(),
                  sorted.back());
-    for (int j = 0; j < rounds; ++j)
+    for (int j = 0; j < rounds; ++j) {
       std::fprintf(out, "%s%.6f", j ? "," : "", samples[i][j]);
+    }
     std::fprintf(out, "]}");
     std::printf("%s median %.3f ns/set (%.3f..%.3f)\n",
                 names[i],

@@ -1,4 +1,7 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-FileCopyrightText: 2026 Cycles Deep contributors
+ *
+ * SPDX-License-Identifier: Apache-2.0 */
+
 #include "deep/publication.h"
 #include <random>
 #include <stdexcept>
@@ -35,7 +38,9 @@ void AtomicOutput::publish()
   if (!MoveFileExW(temporary_.c_str(),
                    destination_.c_str(),
                    MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH))
+  {
     throw std::system_error(GetLastError(), std::system_category(), "Deep publication failed");
+  }
 #else
   std::filesystem::rename(temporary_, destination_);
 #endif

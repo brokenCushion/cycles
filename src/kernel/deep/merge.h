@@ -1,4 +1,7 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-FileCopyrightText: 2026 Cycles Deep contributors
+ *
+ * SPDX-License-Identifier: Apache-2.0 */
+
 #pragma once
 #include "util/defines.h"
 #include "kernel/deep/types.h"
@@ -53,11 +56,13 @@ ccl_device_inline float deep_merge_rate(const double tau, const double width)
   const float b = float(width);
   /* Avoid subnormal operands and a potential intermediate overflow. The
    * rare extreme inputs use the wide calculation before converting to FLOAT. */
-  if (tau == 0)
+  if (tau == 0) {
     return 0;
+  }
   float rate;
-  if (!(a >= FLT_MIN && a <= FLT_MAX && b >= FLT_MIN && b <= FLT_MAX))
+  if (!(a >= FLT_MIN && a <= FLT_MAX && b >= FLT_MIN && b <= FLT_MAX)) {
     rate = float(tau / width);
+  }
   else {
 #ifdef __KERNEL_GPU__
     rate = __fdiv_rn(a, b);
@@ -112,13 +117,17 @@ ccl_device_inline bool deep_merge_volume_pair(const DeepMergeSpan a,
       deep_event_object(a.event) != deep_event_object(b.event) ||
       a.has_companion != b.has_companion || !(a.front > 0 && a.back > a.front) ||
       !(b.back > b.front) || a.back != b.front || !(a.tau >= 0 && b.tau >= 0))
+  {
     return false;
+  }
   const double tau = a.tau + b.tau;
-  if (!(tau <= 3.4028234663852886e38 && b.back <= 3.4028234663852886e38))
+  if (!(tau <= 3.4028234663852886e38 && b.back <= 3.4028234663852886e38)) {
     return false;
+  }
   /* A merged event without a companion keeps FLOAT bounds; they must stay ordered. */
-  if (!(a.has_companion && volume_companions) && !(float(a.front) < float(b.back)))
+  if (!(a.has_companion && volume_companions) && !(float(a.front) < float(b.back))) {
     return false;
+  }
   /* Compare saturated rates in the widest bin, without subtracting inf-inf. */
   *cost = a.sigma <= FLT_MAX && b.sigma <= FLT_MAX ? fabsf(a.sigma - b.sigma) : FLT_MAX;
   return true;
@@ -135,13 +144,17 @@ ccl_device_inline DeepMergeSpan deep_merge_volume(const DeepMergeSpan a,
   span.sigma = a.sigma;
   span.has_companion = a.has_companion && volume_companions;
   span.event = {(a.event.kind & ~DEEP_EVENT_KIND_MASK) | unsigned(DEEP_VOLUME),
-                float(span.front), float(span.back), 0, float(span.tau)};
+                float(span.front),
+                float(span.back),
+                0,
+                float(span.tau)};
   span.companion = {{0, 0, 0, 0}, 0, 0};
   if (span.has_companion) {
     /* The same nonnegative two-FLOAT expansion as deep_volume_constant. */
     float high = float(span.tau);
-    if (double(high) > span.tau)
+    if (double(high) > span.tau) {
       high = nextafterf(high, 0.0f);
+    }
     span.companion = {{high, float(span.tau - double(high)), 0, 0}, span.front, span.back};
   }
   return span;
@@ -157,8 +170,9 @@ ccl_device_inline int deep_merge_bin(const float cost)
   unsigned int bits;
   std::memcpy(&bits, &cost, sizeof(bits));
 #endif
-  if (bits < 0x00800000u)
+  if (bits < 0x00800000u) {
     return 0;
+  }
   const int exponent = int(bits >> 23) - 94;
   return exponent < 1 ? 1 : (exponent > 63 ? 63 : exponent);
 }
@@ -172,8 +186,9 @@ ccl_device_inline void deep_merge_store(ccl_global KernelDeepEvent *events,
                                         const DeepMergeSpan span)
 {
   events[index * stride] = span.event;
-  if (span.has_companion)
+  if (span.has_companion) {
     density[compact ? companion : index * stride] = span.companion;
+  }
 }
 
 /* Make room at the tail of a full lane by comparing the newest segment with
@@ -186,29 +201,43 @@ ccl_device_inline bool deep_merge_tail(ccl_global KernelDeepEvent *events,
                                        ccl_private KernelDeepWriteState *write,
                                        ccl_private int *freed_companions)
 {
-  if (count < 2)
+  if (count < 2) {
     return false;
+  }
   const int last = count - 1;
   const bool has_a = deep_merge_has_companion(
       events[(last - 1) * stride], density != nullptr, write->volume_companions);
   const bool has_b = deep_merge_has_companion(
       events[last * stride], density != nullptr, write->volume_companions);
   const int companion = int(write->companions) - int(has_a) - int(has_b);
-  if (has_a != has_b || companion < 0)
+  if (has_a != has_b || companion < 0) {
     return false;
-  DeepMergeSpan a = deep_merge_load(
-      events, density, stride, last - 1, write->compact_density, companion, write->volume_companions);
-  const DeepMergeSpan b = deep_merge_load(
-      events, density, stride, last, write->compact_density, companion + int(has_a),
-      write->volume_companions);
-  if (write->tail_merge_rate >= 0)
+  }
+  DeepMergeSpan a = deep_merge_load(events,
+                                    density,
+                                    stride,
+                                    last - 1,
+                                    write->compact_density,
+                                    companion,
+                                    write->volume_companions);
+  const DeepMergeSpan b = deep_merge_load(events,
+                                          density,
+                                          stride,
+                                          last,
+                                          write->compact_density,
+                                          companion + int(has_a),
+                                          write->volume_companions);
+  if (write->tail_merge_rate >= 0) {
     a.sigma = write->tail_merge_rate;
+  }
   float cost;
-  if (!deep_merge_volume_pair(a, b, write->volume_companions, &cost))
+  if (!deep_merge_volume_pair(a, b, write->volume_companions, &cost)) {
     return false;
+  }
   const float scale = a.sigma > b.sigma ? a.sigma : b.sigma;
-  if (!(scale <= FLT_MAX && cost <= scale * 0.1f))
+  if (!(scale <= FLT_MAX && cost <= scale * 0.1f)) {
     return false;
+  }
   const DeepMergeSpan span = deep_merge_volume(a, b, write->volume_companions);
   deep_merge_store(events, density, stride, last - 1, write->compact_density, companion, span);
   *freed_companions = int(has_a) + int(has_b) - int(span.has_companion);
@@ -225,10 +254,12 @@ ccl_device int deep_merge_histogram(const ccl_global KernelDeepEvent *events,
                                     const bool volume_companions,
                                     ccl_private unsigned int *histogram)
 {
-  for (int i = 0; i < 64; ++i)
+  for (int i = 0; i < 64; ++i) {
     histogram[i] = 0;
+  }
   int pairs = 0;
-  DeepMergeSpan previous = deep_merge_load(events, density, stride, 0, compact, 0, volume_companions);
+  DeepMergeSpan previous = deep_merge_load(
+      events, density, stride, 0, compact, 0, volume_companions);
   int companion = previous.has_companion ? 1 : 0;
   for (int i = 1; i < count; ++i) {
     const DeepMergeSpan next = deep_merge_load(
@@ -252,8 +283,9 @@ ccl_device_inline int deep_merge_threshold(const ccl_private unsigned int *histo
   unsigned int cumulative = 0;
   int bin = 0;
   for (; bin < 63; ++bin) {
-    if (cumulative + histogram[bin] >= wanted)
+    if (cumulative + histogram[bin] >= wanted) {
       break;
+    }
     cumulative += histogram[bin];
   }
   *before = cumulative;
@@ -264,17 +296,18 @@ ccl_device_inline int deep_merge_threshold(const ccl_private unsigned int *histo
  * Returns the freed event count; *freed_companions receives the change in
  * companion-bearing events (the compact companion cursor moves back by it). */
 ccl_device_noinline int deep_merge_events(ccl_global KernelDeepEvent *events,
-                                 ccl_global KernelDeepDensity *density,
-                                 const int stride,
-                                 const int count,
-                                 const bool compact,
-                                 const bool volume_companions,
-                                 const int target,
-                                 ccl_private int *freed_companions)
+                                          ccl_global KernelDeepDensity *density,
+                                          const int stride,
+                                          const int count,
+                                          const bool compact,
+                                          const bool volume_companions,
+                                          const int target,
+                                          ccl_private int *freed_companions)
 {
   *freed_companions = 0;
-  if (count < 2)
+  if (count < 2) {
     return 0;
+  }
   unsigned int histogram[64];
   const int pairs = deep_merge_histogram(
       events, density, stride, count, compact, volume_companions, histogram);
@@ -312,8 +345,9 @@ ccl_device_noinline int deep_merge_events(ccl_global KernelDeepEvent *events,
         /* The rest of this planar CPU buffer keeps its original records.
          * Move the suffix in bulk without decoding or recomputing its rates. */
         std::memmove(events + output + 1, events + i, (count - i) * sizeof(*events));
-        if (density)
+        if (density) {
           std::memmove(density + output + 1, density + i, (count - i) * sizeof(*density));
+        }
         return freed;
       }
 #endif
@@ -333,25 +367,29 @@ ccl_device_noinline int deep_merge_events(ccl_global KernelDeepEvent *events,
         deep_event_object(a) != deep_event_object(b) || !(a.front > 0 && b.front > 0) ||
         !(a.surface_alpha >= 0 && a.surface_alpha <= 1 && b.surface_alpha >= 0 &&
           b.surface_alpha <= 1))
+    {
       continue;
+    }
     const float cost = a.front < b.front ? b.front - a.front : a.front - b.front;
     if (best < 0 || cost < best_cost) {
       best = i;
       best_cost = cost;
     }
   }
-  if (best < 0)
+  if (best < 0) {
     return 0;
+  }
   const KernelDeepEvent a = events[best * stride], b = events[(best + 1) * stride];
   const float depth = a.front < b.front ? a.front : b.front;
   float alpha = float(1.0 - (1.0 - double(a.surface_alpha)) * (1.0 - double(b.surface_alpha)));
   alpha = alpha < 0 ? 0 : (alpha > 1 ? 1 : alpha);
-  events[best * stride] = {a.kind, depth, depth, alpha,
-                           a.optical_depth == b.optical_depth ? a.optical_depth : 0.0f};
+  events[best * stride] = {
+      a.kind, depth, depth, alpha, a.optical_depth == b.optical_depth ? a.optical_depth : 0.0f};
   for (int i = best + 2; i < count; ++i) {
     events[(i - 1) * stride] = events[i * stride];
-    if (density && !compact)
+    if (density && !compact) {
       density[(i - 1) * stride] = density[i * stride];
+    }
   }
   return 1;
 }

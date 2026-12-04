@@ -1,4 +1,7 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-FileCopyrightText: 2026 Cycles Deep contributors
+ *
+ * SPDX-License-Identifier: Apache-2.0 */
+
 #ifndef CYCLES_C_H
 #define CYCLES_C_H
 
@@ -644,7 +647,6 @@ CCL_API ccl_status CCL_CALL ccl_node_get_array_id(ccl_node *node,
                                                   uint64_t capacity,
                                                   uint64_t *required);
 
-
 /** Geometry/attribute calls use the common editing contract: initialized library,
  * live scene-owned node, serialized calls, no callback reentry and no concurrent
  * rendering. Inputs are copied; no host allocation is retained. Invalid handles,
@@ -660,7 +662,9 @@ CCL_API ccl_status CCL_CALL ccl_mesh_resize(ccl_node *mesh, uint64_t vertices, u
  * including ptex offsets, and subd attributes; subdivision_type selects native
  * linear/Catmull-Clark processing. Polygon tessellation belongs to the host, as
  * with native Mesh. Counts fit signed int. Allocation/lifetime contract above. */
-CCL_API ccl_status CCL_CALL ccl_mesh_resize_subdivision(ccl_node *mesh, uint64_t faces, uint64_t corners);
+CCL_API ccl_status CCL_CALL ccl_mesh_resize_subdivision(ccl_node *mesh,
+                                                        uint64_t faces,
+                                                        uint64_t corners);
 /** Resize curves/keys. Fill curve_first_key/curve_shader sockets and P/radius
  * attributes. Counts fit signed int; allocation/lifetime contract above. */
 CCL_API ccl_status CCL_CALL ccl_hair_resize(ccl_node *hair, uint64_t curves, uint64_t keys);
@@ -670,24 +674,40 @@ CCL_API ccl_status CCL_CALL ccl_pointcloud_resize(ccl_node *points, uint64_t cou
 
 typedef int32_t ccl_attribute_element;
 enum {
-  CCL_ATTRIBUTE_OBJECT = 1, CCL_ATTRIBUTE_MESH = 2,
-  CCL_ATTRIBUTE_FACE = 3, CCL_ATTRIBUTE_VERTEX = 4,
-  CCL_ATTRIBUTE_CORNER = 5, CCL_ATTRIBUTE_CURVE = 6,
-  CCL_ATTRIBUTE_CURVE_KEY = 7, CCL_ATTRIBUTE_VOXEL = 8,
-  CCL_ATTRIBUTE_VERTEX_NORMAL = 9, CCL_ATTRIBUTE_CORNER_BYTE = 10,
-  CCL_ATTRIBUTE_CORNER_NORMAL = 11, CCL_ATTRIBUTE_CURVE_KEY_NORMAL = 12
+  CCL_ATTRIBUTE_OBJECT = 1,
+  CCL_ATTRIBUTE_MESH = 2,
+  CCL_ATTRIBUTE_FACE = 3,
+  CCL_ATTRIBUTE_VERTEX = 4,
+  CCL_ATTRIBUTE_CORNER = 5,
+  CCL_ATTRIBUTE_CURVE = 6,
+  CCL_ATTRIBUTE_CURVE_KEY = 7,
+  CCL_ATTRIBUTE_VOXEL = 8,
+  CCL_ATTRIBUTE_VERTEX_NORMAL = 9,
+  CCL_ATTRIBUTE_CORNER_BYTE = 10,
+  CCL_ATTRIBUTE_CORNER_NORMAL = 11,
+  CCL_ATTRIBUTE_CURVE_KEY_NORMAL = 12
 };
 /** Attribute payload type; explicit values independent of native TypeDesc. */
 typedef int32_t ccl_attribute_type;
 enum {
-  CCL_ATTRIBUTE_FLOAT = 1, CCL_ATTRIBUTE_FLOAT2 = 2, CCL_ATTRIBUTE_FLOAT3 = 3,
-  CCL_ATTRIBUTE_COLOR = 4, CCL_ATTRIBUTE_POINT = 5, CCL_ATTRIBUTE_NORMAL = 6,
-  CCL_ATTRIBUTE_FLOAT4 = 7, CCL_ATTRIBUTE_MATRIX = 8, CCL_ATTRIBUTE_RGBA = 9
+  CCL_ATTRIBUTE_FLOAT = 1,
+  CCL_ATTRIBUTE_FLOAT2 = 2,
+  CCL_ATTRIBUTE_FLOAT3 = 3,
+  CCL_ATTRIBUTE_COLOR = 4,
+  CCL_ATTRIBUTE_POINT = 5,
+  CCL_ATTRIBUTE_NORMAL = 6,
+  CCL_ATTRIBUTE_FLOAT4 = 7,
+  CCL_ATTRIBUTE_MATRIX = 8,
+  CCL_ATTRIBUTE_RGBA = 9
 };
 /** A tightly packed four-float payload (also used for linear RGBA). */
-typedef struct ccl_float4 { float x, y, z, w; } ccl_float4;
+typedef struct ccl_float4 {
+  float x, y, z, w;
+} ccl_float4;
 /** CORNER_BYTE uses four bytes per element, preserving encoded vertex colors. */
-typedef struct ccl_uchar4 { uint8_t x, y, z, w; } ccl_uchar4;
+typedef struct ccl_uchar4 {
+  uint8_t x, y, z, w;
+} ccl_uchar4;
 /** Copied attribute description. standard is NULL/empty for custom attributes,
  * otherwise an uppercase native semantic token without ATTR_STD_ (e.g. POSITION,
  * VERTEX_NORMAL, UV, VOLUME_DENSITY). Unknown semantics are UNSUPPORTED. name may
@@ -709,14 +729,17 @@ typedef struct ccl_attribute_desc {
  * FLOAT4/RGBA ccl_float4, MATRIX ccl_transform; CORNER_BYTE instead uses ccl_uchar4.
  * Encoded normal elements take ccl_float3 and use native normal packing. All floats
  * must be finite. Step 0 is center; 1..motion_steps-1 follow native noncenter order.
- * Native motion_steps=0 permits center-only data; for motion set odd 1..129 first. New motion buffers are initialized from the
- * center, then this step is replaced. Noncenter writes require an existing matching
- * center attribute. Other existing motion steps are preserved. Voxel data uses
+ * Native motion_steps=0 permits center-only data; for motion set odd 1..129 first. New motion
+ * buffers are initialized from the center, then this step is replaced. Noncenter writes require an
+ * existing matching center attribute. Other existing motion steps are preserved. Voxel data uses
  * ccl_volume_set_grid instead. Reserved built-in P/radius cannot be retyped.
  * Validation occurs before modification; native allocation failure may require
  * discarding the scene. Common geometry ownership/threading/errors apply. */
 CCL_API ccl_status CCL_CALL ccl_geometry_set_attribute(ccl_node *geometry,
-    const ccl_attribute_desc *desc, uint32_t step, const void *data, uint64_t count);
+                                                       const ccl_attribute_desc *desc,
+                                                       uint32_t step,
+                                                       const void *data,
+                                                       uint64_t count);
 /** Load a named grid from an absolute VDB filename into a volume voxel attribute.
  * desc must select VOXEL, no subdivision/smoothing; type is FLOAT/COLOR/FLOAT3
  * matching scalar/vector grid channels. Optional standard follows rules above.
@@ -725,8 +748,10 @@ CCL_API ccl_status CCL_CALL ccl_geometry_set_attribute(ccl_node *geometry,
  * build/grid: UNSUPPORTED; malformed file/native IO failure: INTERNAL. Existing
  * attribute remains on validation/read failure. Common geometry contract applies. */
 CCL_API ccl_status CCL_CALL ccl_volume_set_grid(ccl_node *volume,
-    const ccl_attribute_desc *desc, const char *filename, const char *grid, float clipping);
-
+                                                const ccl_attribute_desc *desc,
+                                                const char *filename,
+                                                const char *grid,
+                                                float clipping);
 
 /** Rendering control: all calls are serialized; wait releases the API lock so
  * another host thread may query progress, resume or cancel. Destroy/reset/start
@@ -769,7 +794,11 @@ typedef struct ccl_progress {
 } ccl_progress;
 typedef void(CCL_CALL *ccl_progress_fn)(const ccl_progress *progress, void *user);
 /** Pass request: name copied, channels must match a named scene pass at reset. */
-typedef struct ccl_output_pass { uint32_t size; const char *name; int32_t channels; } ccl_output_pass;
+typedef struct ccl_output_pass {
+  uint32_t size;
+  const char *name;
+  int32_t channels;
+} ccl_output_pass;
 /** One tightly packed float pass for a native tile, lower-left origin; unassociated
  * native pass semantics, no color transform. final=0 update, final=1 finished tile.
  * Pixel count = width*height*channels. Copy before returning to retain the pixels. */
@@ -788,7 +817,8 @@ typedef int32_t(CCL_CALL *ccl_output_fn)(const ccl_render_tile *tile, void *user
  * must exist with exact channels (NOT_FOUND/TYPE_MISMATCH). Running job must be
  * paused (IN_USE otherwise); reset then blocks to quiesce it. Does not start a job.
  * Restores native progress after cancellation and clears the reset-required flag. */
-CCL_API ccl_status CCL_CALL ccl_session_reset(ccl_session *session, const ccl_buffer_params *params);
+CCL_API ccl_status CCL_CALL ccl_session_reset(ccl_session *session,
+                                              const ccl_buffer_params *params);
 /** Start a reset, idle session; IN_USE if already active or reset is required.
  * Asynchronous: failures during rendering are read via progress or wait. */
 CCL_API ccl_status CCL_CALL ccl_session_start(ccl_session *session);
@@ -812,14 +842,19 @@ CCL_API ccl_status CCL_CALL ccl_session_set_samples(ccl_session *session, int32_
 CCL_API ccl_status CCL_CALL ccl_session_progress(ccl_session *session, ccl_progress *out);
 /** Replace callback while idle (IN_USE during a job/wait); NULL disables it.
  * Pointer/user are retained, never freed. Common callback/control contract above. */
-CCL_API ccl_status CCL_CALL ccl_session_set_progress_callback(ccl_session *session, ccl_progress_fn fn, void *user);
+CCL_API ccl_status CCL_CALL ccl_session_set_progress_callback(ccl_session *session,
+                                                              ccl_progress_fn fn,
+                                                              void *user);
 /** Configure copied pass requests and callback while idle (IN_USE otherwise).
  * count>0 requires passes and fn; count=0 disables output. Duplicate/empty names,
  * channels outside 1..4 or bad struct sizes return INVALID_ARGUMENT. Pass existence
  * is checked at reset. Unavailable in-progress pixels are skipped; missing final
  * pixels report INTERNAL. Callback/user lifetime and error rules above apply. */
 CCL_API ccl_status CCL_CALL ccl_session_set_output_callback(ccl_session *session,
-    const ccl_output_pass *passes, uint32_t count, ccl_output_fn fn, void *user);
+                                                            const ccl_output_pass *passes,
+                                                            uint32_t count,
+                                                            ccl_output_fn fn,
+                                                            void *user);
 
 /** Optional deep visibility extension: no RGB radiance. Independent of flat passes. */
 typedef struct ccl_deep_tile ccl_deep_tile;
@@ -878,7 +913,9 @@ CCL_API ccl_status CCL_CALL ccl_deep_params_default(ccl_deep_params *params);
  * CALLBACK_REENTRY during callbacks. Does not own/free user; old callback is
  * quiescent on successful return. Flat output callbacks are unaffected. */
 CCL_API ccl_status CCL_CALL ccl_session_set_deep_output(ccl_session *session,
-    const ccl_deep_params *params, ccl_deep_fn fn, void *user);
+                                                        const ccl_deep_params *params,
+                                                        ccl_deep_fn fn,
+                                                        void *user);
 /** Copy a pixel's reconstructed samples. Only the current deep callback's thread
  * may use its borrowed tile. NULL samples with capacity=0 queries count; outputs
  * count and accepted_camera_samples are required and caller-owned. A short buffer
@@ -890,8 +927,13 @@ CCL_API ccl_status CCL_CALL ccl_session_set_deep_output(ccl_session *session,
  * failure. No native exception crosses the boundary. Other API calls remain
  * forbidden here. Copying/serializing these doubles is the host's responsibility;
  * arbitrary FLOAT conversion is not a guarantee of the native EXR error bound. */
-CCL_API ccl_status CCL_CALL ccl_deep_tile_get_pixel(ccl_deep_tile *tile, int32_t x, int32_t y,
-    ccl_deep_sample *samples, uint64_t capacity, uint64_t *count, uint32_t *accepted_camera_samples);
+CCL_API ccl_status CCL_CALL ccl_deep_tile_get_pixel(ccl_deep_tile *tile,
+                                                    int32_t x,
+                                                    int32_t y,
+                                                    ccl_deep_sample *samples,
+                                                    uint64_t capacity,
+                                                    uint64_t *count,
+                                                    uint32_t *accepted_camera_samples);
 
 #ifdef __cplusplus
 }

@@ -52,7 +52,7 @@ def main():
     args = [a.replace('@BUILD@', str(output(root / 'build')))
              .replace('@INSTALL@', str(output(root / 'install'))) for a in args]
     if mode == 'core':
-        args = [a.replace('WITH_CYCLES_DEEP_OPAQUE=ON', 'WITH_CYCLES_DEEP_OPAQUE=OFF') for a in args]
+        args = [a.replace('WITH_CYCLES_DEEP=ON', 'WITH_CYCLES_DEEP=OFF') for a in args]
     build, prefix = cmake_paths(args)
     save('paths.json', dict(build=str(build), install=str(prefix), temp=env['TEMP'],
                             free_bytes=disk(), timing='provisional; concurrent workload not excluded'))

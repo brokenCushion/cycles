@@ -15,7 +15,7 @@
 
 #include "kernel/types.h"
 #include "scene/attribute.h"
-#ifdef WITH_CYCLES_DEEP_OPAQUE
+#ifdef WITH_CYCLES_DEEP
 #  include "deep/osl_features.h"
 #endif
 
@@ -128,7 +128,7 @@ class Shader : public Node {
   float deep_density_scale = -1.0f;
   /* Validated constant total extinction for a homogeneous volume closure graph. */
   float deep_homogeneous_extinction = -1.0f;
-#ifdef WITH_CYCLES_DEEP_OPAQUE
+#ifdef WITH_CYCLES_DEEP
   deep::OSLFeatures deep_osl_features;
 #endif
   bool has_light_path_node;

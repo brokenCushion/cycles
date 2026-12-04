@@ -1,4 +1,7 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-FileCopyrightText: 2026 Cycles Deep contributors
+ *
+ * SPDX-License-Identifier: Apache-2.0 */
+
 /* Synthetic socket storage covers types with no writable built-in scene socket. */
 #include "../cycles_c.cpp"
 #include <cstdlib>
@@ -214,6 +217,7 @@ int main(int argc, char **argv)
                  ccl::SocketType::VECTOR,
                  ccl::SocketType::POINT,
                  ccl::SocketType::NORMAL})
+  {
     scalar<ccl_float3, ccl::float3>(scene,
                                     t,
                                     {2, 3, 4},
@@ -222,6 +226,7 @@ int main(int argc, char **argv)
                                     ccl_node_set_float3_id,
                                     ccl_node_get_float3_id,
                                     v3);
+  }
   SCALAR(const char *, ccl::ustring, STRING, string, "snow \xE9\x9B\xAA", str);
   SCALAR(ccl_transform, ccl::Transform, TRANSFORM, transform, transform, tf);
   ccl::NodeEnum en;
@@ -305,7 +310,7 @@ int main(int argc, char **argv)
   ccl_socket_id id;
   TEST_CHECK(ccl_socket_find("camera", "fov", &id) == CCL_SUCCESS);
   std::vector<std::thread> threads;
-  for (int t = 0; t < 4; ++t)
+  for (int t = 0; t < 4; ++t) {
     threads.emplace_back([&] {
       for (int i = 0; i < 1000; ++i) {
         TEST_CHECK(ccl_node_set_float_id(camera, id, float(i)) == CCL_SUCCESS);
@@ -313,8 +318,10 @@ int main(int argc, char **argv)
         TEST_CHECK(ccl_node_get_float(camera, "fov", &f) == CCL_SUCCESS);
       }
     });
-  for (auto &t : threads)
+  }
+  for (auto &t : threads) {
     t.join();
+  }
   TEST_CHECK(ccl_session_destroy(session) == CCL_SUCCESS);
   puts(
       "PASS all 25 value types, 2 non-value types, copied arrays, references, invalid values and "

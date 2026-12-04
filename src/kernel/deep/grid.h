@@ -1,4 +1,7 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-FileCopyrightText: 2026 Cycles Deep contributors
+ *
+ * SPDX-License-Identifier: Apache-2.0 */
+
 #pragma once
 #include "util/defines.h"
 #ifndef __KERNEL_GPU__
@@ -31,8 +34,9 @@ ccl_device bool deep_grid_begin(ccl_private DeepGridCursor<T> *cursor,
                                 const int limit)
 {
   cursor->valid = false;
-  if (!(start >= T(0) && end > start) || limit <= 0)
+  if (!(start >= T(0) && end > start) || limit <= 0) {
     return false;
+  }
   cursor->current = start;
   cursor->end = end;
   cursor->remaining = limit;
@@ -41,15 +45,16 @@ ccl_device bool deep_grid_begin(ccl_private DeepGridCursor<T> *cursor,
     const T p = origin[axis] + start * direction[axis];
     const T q = origin[axis] + end * direction[axis];
     /* Leave headroom for integer boundary increments. Also rejects NaN/Inf. */
-    if (!(p > T(-1073741824) && p < T(1073741824) &&
-          q > T(-1073741824) && q < T(1073741824)))
+    if (!(p > T(-1073741824) && p < T(1073741824) && q > T(-1073741824) && q < T(1073741824))) {
       return false;
+    }
     const T base = ::floor(p);
     int cell = int(base);
     const int step = direction[axis] > T(0) ? 1 : (direction[axis] < T(0) ? -1 : 0);
     /* On an integer boundary, a negative ray immediately enters the lower cell. */
-    if (step < 0 && p == base)
+    if (step < 0 && p == base) {
       --cell;
+    }
     cursor->origin[axis] = origin[axis];
     cursor->direction[axis] = direction[axis];
     cursor->cell[axis] = cell;
@@ -58,13 +63,13 @@ ccl_device bool deep_grid_begin(ccl_private DeepGridCursor<T> *cursor,
      * incoming plane is still ahead of start. Retain that short real interval. */
     if (step) {
       const T incoming = (T(cell + (step < 0 ? 1 : 0)) - origin[axis]) / direction[axis];
-      if (incoming > start)
+      if (incoming > start) {
         cursor->cell[axis] -= step;
+      }
     }
-    cursor->next[axis] = step ?
-                            (T(cursor->cell[axis] + (step > 0 ? 1 : 0)) - origin[axis]) /
-                                direction[axis] :
-                            end;
+    cursor->next[axis] = step ? (T(cursor->cell[axis] + (step > 0 ? 1 : 0)) - origin[axis]) /
+                                    direction[axis] :
+                                end;
     /* Position evaluation (possibly fused) and division can round differently
      * at the clipped start. If this cell's outgoing plane rounds at or before
      * start, it has no represented interval in [start, end]. Enter the adjacent
@@ -72,12 +77,13 @@ ccl_device bool deep_grid_begin(ccl_private DeepGridCursor<T> *cursor,
      * Never skip a plane whose represented time is greater than start. */
     if (step && cursor->next[axis] <= start) {
       cursor->cell[axis] += step;
-      cursor->next[axis] =
-          (T(cursor->cell[axis] + (step > 0 ? 1 : 0)) - origin[axis]) / direction[axis];
+      cursor->next[axis] = (T(cursor->cell[axis] + (step > 0 ? 1 : 0)) - origin[axis]) /
+                           direction[axis];
     }
     moving |= step != 0;
-    if (!(cursor->next[axis] > start))
+    if (!(cursor->next[axis] > start)) {
       return false;
+    }
   }
   cursor->valid = moving;
   return cursor->valid;
@@ -85,17 +91,21 @@ ccl_device bool deep_grid_begin(ccl_private DeepGridCursor<T> *cursor,
 
 template<typename T>
 ccl_device DeepGridStep deep_grid_next(ccl_private DeepGridCursor<T> *cursor,
-                                      ccl_private DeepGridSegment<T> *segment)
+                                       ccl_private DeepGridSegment<T> *segment)
 {
-  if (!cursor->valid)
+  if (!cursor->valid) {
     return DEEP_GRID_INVALID;
-  if (cursor->current >= cursor->end)
+  }
+  if (cursor->current >= cursor->end) {
     return DEEP_GRID_DONE;
-  if (cursor->remaining == 0)
+  }
+  if (cursor->remaining == 0) {
     return DEEP_GRID_LIMIT;
+  }
   T end = cursor->end;
-  for (int axis = 0; axis < 3; ++axis)
+  for (int axis = 0; axis < 3; ++axis) {
     end = end < cursor->next[axis] ? end : cursor->next[axis];
+  }
   if (!(end > cursor->current)) {
     cursor->valid = false;
     return DEEP_GRID_INVALID;
@@ -108,9 +118,9 @@ ccl_device DeepGridStep deep_grid_next(ccl_private DeepGridCursor<T> *cursor,
      * Recompute from the integer boundary rather than accumulating a delta. */
     if (cursor->next[axis] == end && cursor->step[axis]) {
       cursor->cell[axis] += cursor->step[axis];
-      cursor->next[axis] =
-          (T(cursor->cell[axis] + (cursor->step[axis] > 0 ? 1 : 0)) - cursor->origin[axis]) /
-          cursor->direction[axis];
+      cursor->next[axis] = (T(cursor->cell[axis] + (cursor->step[axis] > 0 ? 1 : 0)) -
+                            cursor->origin[axis]) /
+                           cursor->direction[axis];
     }
   }
   cursor->current = end;

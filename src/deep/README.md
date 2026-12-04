@@ -56,7 +56,7 @@ requires an inventory and `--replace-verified`; it verifies every decompressed
 byte and journals the digest before replacing an approved physical CSV.
 
 The standalone reference remains buildable with `cmake -S src/deep -B builds/build-deep`.
-Renderer builds enable `WITH_CYCLES_DEEP_OPAQUE`, `WITH_CYCLES_DEEP_TESTS` and
+Renderer builds enable `WITH_CYCLES_DEEP`, `WITH_CYCLES_DEEP_TESTS` and
 `BUILD_TESTING`. Run `tools/deep/tests/test_deep_regression.py` for storage/reader self-checks.
 
 ## Numerical contract

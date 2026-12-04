@@ -1,4 +1,7 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-FileCopyrightText: 2026 Cycles Deep contributors
+ *
+ * SPDX-License-Identifier: Apache-2.0 */
+
 /* Independent native dump: no wrapper implementation is linked or called. */
 #include "../cycles_c.h"
 #include "graph/node_type.h"
@@ -11,60 +14,87 @@
 static int api_type(ccl::SocketType::Type t)
 {
   const char *name = ccl::SocketType::type_name(t).c_str();
-  if (std::strcmp(name, "undefined") == 0)
+  if (std::strcmp(name, "undefined") == 0) {
     return CCL_SOCKET_UNDEFINED;
-  if (std::strcmp(name, "boolean") == 0)
+  }
+  if (std::strcmp(name, "boolean") == 0) {
     return CCL_SOCKET_BOOLEAN;
-  if (std::strcmp(name, "float") == 0)
+  }
+  if (std::strcmp(name, "float") == 0) {
     return CCL_SOCKET_FLOAT;
-  if (std::strcmp(name, "int") == 0)
+  }
+  if (std::strcmp(name, "int") == 0) {
     return CCL_SOCKET_INT;
-  if (std::strcmp(name, "uint") == 0)
+  }
+  if (std::strcmp(name, "uint") == 0) {
     return CCL_SOCKET_UINT;
-  if (std::strcmp(name, "uint64") == 0)
+  }
+  if (std::strcmp(name, "uint64") == 0) {
     return CCL_SOCKET_UINT64;
-  if (std::strcmp(name, "color") == 0)
+  }
+  if (std::strcmp(name, "color") == 0) {
     return CCL_SOCKET_COLOR;
-  if (std::strcmp(name, "vector") == 0)
+  }
+  if (std::strcmp(name, "vector") == 0) {
     return CCL_SOCKET_VECTOR;
-  if (std::strcmp(name, "point") == 0)
+  }
+  if (std::strcmp(name, "point") == 0) {
     return CCL_SOCKET_POINT;
-  if (std::strcmp(name, "normal") == 0)
+  }
+  if (std::strcmp(name, "normal") == 0) {
     return CCL_SOCKET_NORMAL;
-  if (std::strcmp(name, "point2") == 0)
+  }
+  if (std::strcmp(name, "point2") == 0) {
     return CCL_SOCKET_POINT2;
-  if (std::strcmp(name, "closure") == 0)
+  }
+  if (std::strcmp(name, "closure") == 0) {
     return CCL_SOCKET_CLOSURE;
-  if (std::strcmp(name, "string") == 0)
+  }
+  if (std::strcmp(name, "string") == 0) {
     return CCL_SOCKET_STRING;
-  if (std::strcmp(name, "enum") == 0)
+  }
+  if (std::strcmp(name, "enum") == 0) {
     return CCL_SOCKET_ENUM;
-  if (std::strcmp(name, "transform") == 0)
+  }
+  if (std::strcmp(name, "transform") == 0) {
     return CCL_SOCKET_TRANSFORM;
-  if (std::strcmp(name, "node") == 0)
+  }
+  if (std::strcmp(name, "node") == 0) {
     return CCL_SOCKET_NODE;
-  if (std::strcmp(name, "array_boolean") == 0)
+  }
+  if (std::strcmp(name, "array_boolean") == 0) {
     return CCL_SOCKET_BOOLEAN_ARRAY;
-  if (std::strcmp(name, "array_float") == 0)
+  }
+  if (std::strcmp(name, "array_float") == 0) {
     return CCL_SOCKET_FLOAT_ARRAY;
-  if (std::strcmp(name, "array_int") == 0)
+  }
+  if (std::strcmp(name, "array_int") == 0) {
     return CCL_SOCKET_INT_ARRAY;
-  if (std::strcmp(name, "array_color") == 0)
+  }
+  if (std::strcmp(name, "array_color") == 0) {
     return CCL_SOCKET_COLOR_ARRAY;
-  if (std::strcmp(name, "array_vector") == 0)
+  }
+  if (std::strcmp(name, "array_vector") == 0) {
     return CCL_SOCKET_VECTOR_ARRAY;
-  if (std::strcmp(name, "array_point") == 0)
+  }
+  if (std::strcmp(name, "array_point") == 0) {
     return CCL_SOCKET_POINT_ARRAY;
-  if (std::strcmp(name, "array_normal") == 0)
+  }
+  if (std::strcmp(name, "array_normal") == 0) {
     return CCL_SOCKET_NORMAL_ARRAY;
-  if (std::strcmp(name, "array_point2") == 0)
+  }
+  if (std::strcmp(name, "array_point2") == 0) {
     return CCL_SOCKET_POINT2_ARRAY;
-  if (std::strcmp(name, "array_string") == 0)
+  }
+  if (std::strcmp(name, "array_string") == 0) {
     return CCL_SOCKET_STRING_ARRAY;
-  if (std::strcmp(name, "array_transform") == 0)
+  }
+  if (std::strcmp(name, "array_transform") == 0) {
     return CCL_SOCKET_TRANSFORM_ARRAY;
-  if (std::strcmp(name, "array_node") == 0)
+  }
+  if (std::strcmp(name, "array_node") == 0) {
     return CCL_SOCKET_NODE_ARRAY;
+  }
   throw std::runtime_error("Unknown native type name");
 }
 static void emit_default(ccl::SocketType::Type type, const void *data)
@@ -121,95 +151,120 @@ static void emit_default(ccl::SocketType::Type type, const void *data)
               (unsigned long long)unsigned_value,
               node_null,
               text);
-  for (float f : floats)
+  for (float f : floats) {
     std::printf(" %a", double(f));
+  }
   std::puts("");
 }
 static uint64_t defaults(const ccl::SocketType &s, bool emit)
 {
-  if (!s.default_value || s.type == ccl::SocketType::CLOSURE)
+  if (!s.default_value || s.type == ccl::SocketType::CLOSURE) {
     return 0;
+  }
   switch (s.type) {
     case ccl::SocketType::BOOLEAN_ARRAY: {
       const auto &values = *static_cast<const ccl::array<bool> *>(s.default_value);
-      if (emit)
-        for (const auto &value : values)
+      if (emit) {
+        for (const auto &value : values) {
           emit_default(ccl::SocketType::BOOLEAN, &value);
+        }
+      }
       return values.size();
     }
     case ccl::SocketType::FLOAT_ARRAY: {
       const auto &values = *static_cast<const ccl::array<float> *>(s.default_value);
-      if (emit)
-        for (const auto &value : values)
+      if (emit) {
+        for (const auto &value : values) {
           emit_default(ccl::SocketType::FLOAT, &value);
+        }
+      }
       return values.size();
     }
     case ccl::SocketType::INT_ARRAY: {
       const auto &values = *static_cast<const ccl::array<int> *>(s.default_value);
-      if (emit)
-        for (const auto &value : values)
+      if (emit) {
+        for (const auto &value : values) {
           emit_default(ccl::SocketType::INT, &value);
+        }
+      }
       return values.size();
     }
     case ccl::SocketType::COLOR_ARRAY: {
       const auto &values = *static_cast<const ccl::array<ccl::packed_float3> *>(s.default_value);
-      if (emit)
-        for (const auto &value : values)
+      if (emit) {
+        for (const auto &value : values) {
           emit_default(ccl::SocketType::COLOR, &value);
+        }
+      }
       return values.size();
     }
     case ccl::SocketType::VECTOR_ARRAY: {
       const auto &values = *static_cast<const ccl::array<ccl::packed_float3> *>(s.default_value);
-      if (emit)
-        for (const auto &value : values)
+      if (emit) {
+        for (const auto &value : values) {
           emit_default(ccl::SocketType::VECTOR, &value);
+        }
+      }
       return values.size();
     }
     case ccl::SocketType::POINT_ARRAY: {
       const auto &values = *static_cast<const ccl::array<ccl::packed_float3> *>(s.default_value);
-      if (emit)
-        for (const auto &value : values)
+      if (emit) {
+        for (const auto &value : values) {
           emit_default(ccl::SocketType::POINT, &value);
+        }
+      }
       return values.size();
     }
     case ccl::SocketType::NORMAL_ARRAY: {
       const auto &values = *static_cast<const ccl::array<ccl::packed_float3> *>(s.default_value);
-      if (emit)
-        for (const auto &value : values)
+      if (emit) {
+        for (const auto &value : values) {
           emit_default(ccl::SocketType::NORMAL, &value);
+        }
+      }
       return values.size();
     }
     case ccl::SocketType::POINT2_ARRAY: {
       const auto &values = *static_cast<const ccl::array<ccl::float2> *>(s.default_value);
-      if (emit)
-        for (const auto &value : values)
+      if (emit) {
+        for (const auto &value : values) {
           emit_default(ccl::SocketType::POINT2, &value);
+        }
+      }
       return values.size();
     }
     case ccl::SocketType::STRING_ARRAY: {
       const auto &values = *static_cast<const ccl::array<ccl::ustring> *>(s.default_value);
-      if (emit)
-        for (const auto &value : values)
+      if (emit) {
+        for (const auto &value : values) {
           emit_default(ccl::SocketType::STRING, &value);
+        }
+      }
       return values.size();
     }
     case ccl::SocketType::TRANSFORM_ARRAY: {
       const auto &values = *static_cast<const ccl::array<ccl::Transform> *>(s.default_value);
-      if (emit)
-        for (const auto &value : values)
+      if (emit) {
+        for (const auto &value : values) {
           emit_default(ccl::SocketType::TRANSFORM, &value);
+        }
+      }
       return values.size();
     }
     case ccl::SocketType::NODE_ARRAY: {
       const auto &values = *static_cast<const ccl::array<ccl::Node *> *>(s.default_value);
-      if (emit)
-        for (const auto &value : values)
+      if (emit) {
+        for (const auto &value : values) {
           emit_default(ccl::SocketType::NODE, &value);
+        }
+      }
       return values.size();
     }
     default:
-      if (emit)
+      if (emit) {
         emit_default(s.type, s.default_value);
+      }
       return 1;
   }
 }
@@ -231,9 +286,11 @@ int main()
     for (int direction = 0; direction < 2; ++direction) {
       for (const auto &s : direction ? n.outputs : n.inputs) {
         std::vector<std::pair<std::string, int>> enums;
-        if (s.enum_values)
-          for (const auto &entry : *s.enum_values)
+        if (s.enum_values) {
+          for (const auto &entry : *s.enum_values) {
             enums.emplace_back(entry.first.c_str(), entry.second);
+          }
+        }
         std::sort(enums.begin(), enums.end());
         /* Assert the flag mapping explicitly; never silently accept a new native flag. */
         static_assert(ccl::SocketType::LINKABLE == CCL_SOCKET_LINKABLE);
@@ -261,8 +318,9 @@ int main()
                     (unsigned long long)defaults(s, false),
                     unsigned(enums.size()));
         defaults(s, true);
-        for (const auto &entry : enums)
+        for (const auto &entry : enums) {
           std::printf("ENUM %s %d\n", entry.first.c_str(), entry.second);
+        }
       }
     }
   }

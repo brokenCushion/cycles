@@ -1,4 +1,7 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-FileCopyrightText: 2026 Cycles Deep contributors
+ *
+ * SPDX-License-Identifier: Apache-2.0 */
+
 #include "../cycles_c.cpp"
 #include <atomic>
 #include <chrono>
@@ -23,8 +26,9 @@ static int32_t CCL_CALL pixels(const ccl_render_tile *tile, void *user)
   CHECK(tile->float_count == uint64_t(tile->width) * tile->height * 4);
   ccl_version v{sizeof(v)};
   CHECK(ccl_api_version(&v) == CCL_ERROR_CALLBACK_REENTRY);
-  if (h.throws)
+  if (h.throws) {
     throw std::runtime_error("host error");
+  }
   return h.fail;
 }
 static ccl_buffer_params settings(int samples = 4)
@@ -124,8 +128,9 @@ int main(int argc, char **argv)
       std::lock_guard<std::mutex> lock(api_mutex);
       pinned = s->waiters != 0;
     }
-    if (pinned)
+    if (pinned) {
       break;
+    }
     std::this_thread::yield();
   }
   CHECK(ccl_session_destroy(s) == CCL_ERROR_IN_USE);

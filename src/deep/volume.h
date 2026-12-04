@@ -1,12 +1,15 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-FileCopyrightText: 2026 Cycles Deep contributors
+ *
+ * SPDX-License-Identifier: Apache-2.0 */
+
 #pragma once
 
 #include "deep/reconstruction.h"
-#include <cstddef>
 #include <atomic>
 #include <chrono>
-#include <limits>
 #include <cmath>
+#include <cstddef>
+#include <limits>
 #include <stdexcept>
 
 namespace ccl::deep {
@@ -17,7 +20,10 @@ namespace ccl::deep {
 struct ExportStatistics {
   enum Stage { Read, Staging, DensityFit, MixtureFit, Pixel, Quantize, Serialize, Count };
   std::atomic<uint64_t> nanoseconds[Count]{};
-  double seconds(Stage stage) const { return nanoseconds[stage].load() * 1e-9; }
+  double seconds(Stage stage) const
+  {
+    return nanoseconds[stage].load() * 1e-9;
+  }
 };
 struct ExportTimer {
   ExportStatistics *statistics;
@@ -25,10 +31,13 @@ struct ExportTimer {
   std::chrono::steady_clock::time_point start = std::chrono::steady_clock::now();
   ~ExportTimer()
   {
-    if (statistics)
+    if (statistics) {
       statistics->nanoseconds[stage].fetch_add(
-          std::chrono::duration_cast<std::chrono::nanoseconds>(
-              std::chrono::steady_clock::now() - start).count(), std::memory_order_relaxed);
+          std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now() -
+                                                               start)
+              .count(),
+          std::memory_order_relaxed);
+    }
   }
 };
 
@@ -54,15 +63,22 @@ struct ErrorBudget {
 };
 inline ErrorBudget error_budget(const float error)
 {
-  if (error == 0)
-    return {volume_density_error, volume_reconstruction_error, 2.5e-7,
+  if (error == 0) {
+    return {volume_density_error,
+            volume_reconstruction_error,
+            2.5e-7,
             1e-6 - volume_density_error - volume_reconstruction_error - volume_coefficient_error,
             1e-6};
-  if (!std::isfinite(error) || error <= 1e-6 || error > 1e-2)
+  }
+  if (!std::isfinite(error) || error <= 1e-6 || error > 1e-2) {
     throw std::invalid_argument("Deep error must be strict or greater than 1e-6, up to 0.01");
+  }
   const double remainder = double(error) - 1e-6;
-  return {remainder / 2, remainder / 4, remainder / 4,
-          remainder / 4 + 1e-6 - volume_coefficient_error, double(error)};
+  return {remainder / 2,
+          remainder / 4,
+          remainder / 4,
+          remainder / 4 + 1e-6 - volume_coefficient_error,
+          double(error)};
 }
 
 struct VolumeInterval {
@@ -129,9 +145,9 @@ struct SurfaceMergeStatistics {
  * FLOAT alpha rounding spends the supplied remaining publication allowance.
  * Input is globally depth sorted; volumes and intervening objects are barriers. */
 std::vector<IntervalSample> merge_surface_depths(const std::vector<IntervalSample> &source,
-                                                double relative_tolerance,
-                                                double rounding_allowance,
-                                                SurfaceMergeStatistics *statistics = nullptr);
+                                                 double relative_tolerance,
+                                                 double rounding_allowance,
+                                                 SurfaceMergeStatistics *statistics = nullptr);
 
 /* Compact output: greedy bounded-error simplification of one final curve
  * (one object in ID mode). Contiguous volume intervals of the same object
@@ -167,12 +183,13 @@ VolumeSimplification simplify_volume_curve(const std::vector<IntervalSample> &so
  * populations share this allowance across balanced averaging levels. The
  * optional byte budget bounds retained source/index storage, with single-pair
  * and output scratch reserved independently by the renderer. */
-std::vector<IntervalSample> reconstruct_volume(std::vector<VolumeCameraSample> samples,
-                                              double tolerance = volume_reconstruction_error,
-                                              size_t max_intervals = 65536,
-                                              double reduction_tolerance = 0,
-                                              size_t max_working_bytes = std::numeric_limits<size_t>::max(),
-                                              bool *budget_merged = nullptr);
+std::vector<IntervalSample> reconstruct_volume(
+    std::vector<VolumeCameraSample> samples,
+    double tolerance = volume_reconstruction_error,
+    size_t max_intervals = 65536,
+    double reduction_tolerance = 0,
+    size_t max_working_bytes = std::numeric_limits<size_t>::max(),
+    bool *budget_merged = nullptr);
 
 /* Object-preserving convex camera average. The same-ID hazard is averaged
  * with transmission weights, not as independent per-object image averages.
@@ -182,10 +199,10 @@ std::vector<IntervalSample> reconstruct_volume(std::vector<VolumeCameraSample> s
  * budget overflow merges similar neighbouring spans within each object (never
  * across objects) and sets *budget_merged, as reconstruct_volume does. */
 std::vector<IntervalSample> reconstruct_volume_ids(std::vector<VolumeCameraSample> samples,
-                                                  double tolerance,
-                                                  size_t max_intervals,
-                                                  size_t max_working_bytes,
-                                                  bool *budget_merged = nullptr);
+                                                   double tolerance,
+                                                   size_t max_intervals,
+                                                   size_t max_working_bytes,
+                                                   bool *budget_merged = nullptr);
 
 /* Exact maximum difference between two ordered, nonoverlapping exponential
  * curves, including surface discontinuities and interior stationary points. */
@@ -198,5 +215,5 @@ double interval_transmittance(const std::vector<IntervalSample> &samples,
  * transmittance, surface steps and gaps. Each merged span accumulates its own
  * whole-curve error bound; the caller budgets this separately from fitting. */
 std::vector<IntervalSample> reduce_interval_curve(const std::vector<IntervalSample> &source,
-                                                 double tolerance);
+                                                  double tolerance);
 }  // namespace ccl::deep

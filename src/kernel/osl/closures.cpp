@@ -226,7 +226,7 @@ void osl_eval_nodes<SHADER_TYPE_SURFACE, IntegratorBakeState>(
 }
 
 /* Volume */
-#ifdef WITH_CYCLES_DEEP_OPAQUE
+#ifdef WITH_CYCLES_DEEP
 /* Deep-only evaluation uses a completely initialized local ShaderGlobals.
  * Native beauty keeps its original evaluator and thread globals. */
 void deep_osl_eval_volume(const ThreadKernelGlobalsCPU *kg, const IntegratorStateCPU *state,

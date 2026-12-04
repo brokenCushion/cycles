@@ -30,7 +30,7 @@
 
 #include "app/cycles_xml.h"
 #include "app/oiio_output_driver.h"
-#ifdef WITH_CYCLES_DEEP_OPAQUE
+#ifdef WITH_CYCLES_DEEP
 #  include "app/deep_output.h"
 #  include <filesystem>
 #  include <stdexcept>
@@ -54,7 +54,7 @@ struct Options {
   bool show_help, interactive, pause;
   string output_filepath;
   string output_pass;
-#ifdef WITH_CYCLES_DEEP_OPAQUE
+#ifdef WITH_CYCLES_DEEP
   string deep_output_filepath;
   string deep_records_filepath;
   int deep_memory_mb = 64;
@@ -162,7 +162,7 @@ static void session_init()
   }
 #endif
 
-#ifdef WITH_CYCLES_DEEP_OPAQUE
+#ifdef WITH_CYCLES_DEEP
   if (!options.deep_output_filepath.empty()) {
     options.session->set_output_driver(make_unique<DeepOutputDriver>(
         options.output_filepath, options.output_pass, session_print,
@@ -188,7 +188,7 @@ static void session_init()
   /* load scene */
   scene_init();
 
-#ifdef WITH_CYCLES_DEEP_OPAQUE
+#ifdef WITH_CYCLES_DEEP
   if (!options.deep_output_filepath.empty()) {
     if (options.deep_volume && options.deep_reduce)
       throw std::invalid_argument("Deep: surface reduction is unsupported for volumes");
@@ -504,7 +504,7 @@ static void options_parse(const int argc, const char **argv)
   ap.arg("--output %s:OUTPUT").help("File path to write output image").action([&](auto argv) {
     parse_string(argv, &options.output_filepath);
   });
-#ifdef WITH_CYCLES_DEEP_OPAQUE
+#ifdef WITH_CYCLES_DEEP
   ap.arg("--deep-output %s:DEEP_OUTPUT")
       .help("Write experimental opaque Deep EXR")
       .action([&](auto argv) { parse_string(argv, &options.deep_output_filepath); });
@@ -670,7 +670,7 @@ int main(const int argc, const char **argv)
   system_max_open_files_ensure();
   options_parse(argc, argv);
 
-#ifdef WITH_CYCLES_DEEP_OPAQUE
+#ifdef WITH_CYCLES_DEEP
   try {
     if (!options.deep_output_filepath.empty()) {
       if (!options.session_params.background)
@@ -703,7 +703,7 @@ int main(const int argc, const char **argv)
 #endif
       session_init();
       options.session->wait();
-#ifdef WITH_CYCLES_DEEP_OPAQUE
+#ifdef WITH_CYCLES_DEEP
       if (options.session_params.deep.enabled) {
         if (options.session->progress.get_error())
           throw std::runtime_error(options.session->progress.get_error_message());
@@ -730,7 +730,7 @@ int main(const int argc, const char **argv)
     }
 #endif
 
-#ifdef WITH_CYCLES_DEEP_OPAQUE
+#ifdef WITH_CYCLES_DEEP
   }
   catch (const std::exception &error) {
     fprintf(stderr, "Deep render failed: %s\n", error.what());

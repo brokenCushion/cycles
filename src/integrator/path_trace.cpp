@@ -15,7 +15,7 @@
 #include "scene/pass.h"
 #include "scene/scene.h"
 
-#ifdef WITH_CYCLES_DEEP_OPAQUE
+#ifdef WITH_CYCLES_DEEP
 #  include "session/deep.h"
 #  include "integrator/path_trace_deep_tile.h"
 #  include "integrator/path_trace_work_gpu.h"
@@ -36,7 +36,7 @@
 #include "util/time.h"
 
 CCL_NAMESPACE_BEGIN
-#ifdef WITH_CYCLES_DEEP_OPAQUE
+#ifdef WITH_CYCLES_DEEP
 static void log_deep_spill(const deep::Capture &capture, const char *stage)
 {
   const deep::Capture::SpillStatistics spill = capture.spill_statistics();
@@ -458,7 +458,7 @@ void PathTrace::path_trace(RenderWork &render_work)
   const int num_works = path_trace_works_.size();
 
   thread_capture_fp_settings();
-#ifdef WITH_CYCLES_DEEP_OPAQUE
+#ifdef WITH_CYCLES_DEEP
   vector<double> deep_raw_times(deep_capture_ ? num_works : 0, 0.0);
   vector<double> deep_beauty_times(deep_capture_ ? num_works : 0, 0.0);
 #endif
@@ -483,7 +483,7 @@ void PathTrace::path_trace(RenderWork &render_work)
     const double work_time = time_dt() - work_start_time;
     work_balance_infos_[i].time_spent += work_time;
     work_balance_infos_[i].occupancy = statistics.occupancy;
-#ifdef WITH_CYCLES_DEEP_OPAQUE
+#ifdef WITH_CYCLES_DEEP
     if (deep_capture_) {
       const double capture_seconds = path_trace_work->get_device()->info.type == DEVICE_CPU ?
                                          0.0 :
@@ -506,7 +506,7 @@ void PathTrace::path_trace(RenderWork &render_work)
   const float occupancy = occupancy_accum / num_works;
   render_scheduler_.report_path_trace_occupancy(render_work, occupancy);
 
-#ifdef WITH_CYCLES_DEEP_OPAQUE
+#ifdef WITH_CYCLES_DEEP
   if (deep_capture_) {
     /* Remove the difference between raw and beauty critical paths, not the
      * sum of concurrent devices' capture times. Keep wall time in render logs. */
@@ -776,7 +776,7 @@ void PathTrace::set_output_driver(unique_ptr<OutputDriver> driver)
   output_driver_ = std::move(driver);
 }
 
-#ifdef WITH_CYCLES_DEEP_OPAQUE
+#ifdef WITH_CYCLES_DEEP
 void PathTrace::reset_deep(const DeepSettings &settings, const BufferParams &params,
                             const int samples, const bool adaptive)
 {

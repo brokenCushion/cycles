@@ -9,7 +9,7 @@
 
 #  define __KERNEL_OPTIX__
 #  include "kernel/device/optix/globals.h"
-#ifdef WITH_CYCLES_DEEP_OPAQUE
+#ifdef WITH_CYCLES_DEEP
 #  include "kernel/deep/optix.h"
 #endif
 
@@ -47,7 +47,7 @@ bool OptiXDeviceQueue::enqueue(DeviceKernel kernel,
                                const DeviceKernelArguments &args)
 {
   OptiXDevice *const optix_device = static_cast<OptiXDevice *>(cuda_device_);
-#ifdef WITH_CYCLES_DEEP_OPAQUE
+#ifdef WITH_CYCLES_DEEP
   if (kernel == DEVICE_KERNEL_DEEP_SURFACE)
     return enqueue_deep(work_size, args);
 #endif
@@ -233,7 +233,7 @@ bool OptiXDeviceQueue::enqueue(DeviceKernel kernel,
   return !(optix_device->have_error());
 }
 
-#ifdef WITH_CYCLES_DEEP_OPAQUE
+#ifdef WITH_CYCLES_DEEP
 OptiXDeviceQueue::~OptiXDeviceQueue()
 {
   if (deep_launch_params_)

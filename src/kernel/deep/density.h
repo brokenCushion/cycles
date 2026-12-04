@@ -1,4 +1,7 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-FileCopyrightText: 2026 Cycles Deep contributors
+ *
+ * SPDX-License-Identifier: Apache-2.0 */
+
 #pragma once
 
 #include "util/defines.h"
@@ -15,8 +18,9 @@ template<typename T> struct DeepCubicDensity {
 };
 
 template<typename T>
-ccl_device DeepCubicDensity<T> deep_trilinear_density(
-    const ccl_private T *corners, const ccl_private T *start, const ccl_private T *end)
+ccl_device DeepCubicDensity<T> deep_trilinear_density(const ccl_private T *corners,
+                                                      const ccl_private T *start,
+                                                      const ccl_private T *end)
 {
   DeepCubicDensity<T> result = {};
   /* Corner index is x + 2*y + 4*z. */
@@ -51,8 +55,8 @@ ccl_device T deep_density_blossom(const DeepCubicDensity<T> curve, const T u, co
 
 template<typename T>
 ccl_device DeepCubicDensity<T> deep_density_restrict(const DeepCubicDensity<T> curve,
-                                                   const T u,
-                                                   const T v)
+                                                     const T u,
+                                                     const T v)
 {
   return {{deep_density_blossom(curve, u, u, u),
            deep_density_blossom(curve, u, u, v),
@@ -63,8 +67,7 @@ ccl_device DeepCubicDensity<T> deep_density_restrict(const DeepCubicDensity<T> c
 template<typename T>
 ccl_device T deep_density_integral(const DeepCubicDensity<T> curve, const T physical_length)
 {
-  return physical_length *
-         ((curve.b[0] + curve.b[1]) + (curve.b[2] + curve.b[3])) / T(4);
+  return physical_length * ((curve.b[0] + curve.b[1]) + (curve.b[2] + curve.b[3])) / T(4);
 }
 
 /* The primitive is degree four with controls (0, b0, b0+b1, b0+b1+b2,

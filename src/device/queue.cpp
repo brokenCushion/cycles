@@ -5,7 +5,7 @@
 #include <iomanip>
 
 #include "device/kernel.h"
-#ifdef WITH_CYCLES_DEEP_OPAQUE
+#ifdef WITH_CYCLES_DEEP
 #  include "device/device.h"
 #  include "device/memory.h"
 #endif
@@ -22,7 +22,7 @@ DeviceQueue::DeviceQueue(Device *device) : device(device)
   DCHECK_NE(device, nullptr);
   is_per_kernel_performance_ = getenv("CYCLES_DEBUG_PER_KERNEL_PERFORMANCE");
 }
-#ifdef WITH_CYCLES_DEEP_OPAQUE
+#ifdef WITH_CYCLES_DEEP
 void DeviceQueue::copy_from_device_prefix(device_memory &mem, const size_t bytes)
 {
   if (bytes != mem.memory_size()) {

@@ -1,4 +1,7 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-FileCopyrightText: 2026 Cycles Deep contributors
+ *
+ * SPDX-License-Identifier: Apache-2.0 */
+
 #ifndef CCL_NAMESPACE_BEGIN
 #  define CCL_NAMESPACE_BEGIN namespace ccl {
 #  define CCL_NAMESPACE_END }
@@ -20,17 +23,18 @@ static void check(const bool ok, const char *message)
 }
 
 /* Outward-oriented unit cube: 8 shared vertices, 12 triangles. */
-static const float cube_positions[8][3] = {{0, 0, 0}, {1, 0, 0}, {1, 1, 0}, {0, 1, 0},
-                                           {0, 0, 1}, {1, 0, 1}, {1, 1, 1}, {0, 1, 1}};
-static const int cube_faces[6][4] = {{0, 3, 2, 1}, {4, 5, 6, 7}, {0, 1, 5, 4},
-                                     {1, 2, 6, 5}, {2, 3, 7, 6}, {3, 0, 4, 7}};
+static const float cube_positions[8][3] = {
+    {0, 0, 0}, {1, 0, 0}, {1, 1, 0}, {0, 1, 0}, {0, 0, 1}, {1, 0, 1}, {1, 1, 1}, {0, 1, 1}};
+static const int cube_faces[6][4] = {
+    {0, 3, 2, 1}, {4, 5, 6, 7}, {0, 1, 5, 4}, {1, 2, 6, 5}, {2, 3, 7, 6}, {3, 0, 4, 7}};
 
 static std::vector<int> cube_triangles(const bool open_top)
 {
   std::vector<int> tris;
   for (int f = 0; f < 6; ++f) {
-    if (open_top && f == 1)
+    if (open_top && f == 1) {
       continue;
+    }
     const int *q = cube_faces[f];
     tris.insert(tris.end(), {q[0], q[1], q[2], q[0], q[2], q[3]});
   }
@@ -40,9 +44,11 @@ static std::vector<int> cube_triangles(const bool open_top)
 static std::vector<float> padded(const float (*p)[3], const size_t n, const size_t stride)
 {
   std::vector<float> out(n * stride, -7.0f);
-  for (size_t i = 0; i < n; ++i)
-    for (int a = 0; a < 3; ++a)
+  for (size_t i = 0; i < n; ++i) {
+    for (int a = 0; a < 3; ++a) {
       out[i * stride + a] = p[i][a];
+    }
+  }
   return out;
 }
 
@@ -55,21 +61,24 @@ int main()
 {
   const auto positions = padded(cube_positions, 8, 4);
   check(count(cube_triangles(false), positions, 4) == 0, "closed cube reported open");
-  check(count(cube_triangles(true), positions, 4) == 4, "open-top cube must have 4 boundary edges");
+  check(count(cube_triangles(true), positions, 4) == 4,
+        "open-top cube must have 4 boundary edges");
   check(count(cube_triangles(false), padded(cube_positions, 8, 3), 3) == 0,
         "closed cube with packed positions reported open");
 
   /* Two disjoint closed cubes in one mesh (overlapping shells) stay closed. */
   {
     std::vector<int> tris = cube_triangles(false);
-    for (const int v : cube_triangles(false))
+    for (const int v : cube_triangles(false)) {
       tris.push_back(v + 8);
+    }
     float shells[16][3];
-    for (int i = 0; i < 8; ++i)
+    for (int i = 0; i < 8; ++i) {
       for (int a = 0; a < 3; ++a) {
         shells[i][a] = cube_positions[i][a];
         shells[i + 8][a] = cube_positions[i][a] + (a == 0 ? 0.5f : 0.25f);
       }
+    }
     const auto shell_positions = padded(shells, 16, 4);
     check(count(tris, shell_positions, 4) == 0, "overlapping closed shells reported open");
     check(ccl::deep::mesh_has_proper_self_intersection(

@@ -1,10 +1,13 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-FileCopyrightText: 2026 Cycles Deep contributors
+ *
+ * SPDX-License-Identifier: Apache-2.0 */
+
 /* Reuse the independent scene conversion fixture, without changing its parity test. */
 #define main phase6_render_main
 #include "rendering.cpp"
 #undef main
-#include "app/deep_output.h"
 #include "app/deep_output.cpp"
+#include "app/deep_output.h"
 #include "app/oiio_output_driver.cpp"
 
 class DeepProxy : public ccl::OutputDriver::DeepTile {
@@ -33,8 +36,9 @@ class DeepProxy : public ccl::OutputDriver::DeepTile {
     OK(ccl_deep_tile_get_pixel(
         tile, x, height - 1 - y, samples.data(), samples.size(), &count, &accepted));
     std::vector<ccl::deep::IntervalSample> result;
-    for (auto &s : samples)
+    for (auto &s : samples) {
       result.push_back({s.z, s.z_back, s.alpha, s.object_index, s.facing});
+    }
     return result;
   }
   size_t volume_row_sample_limit() const override
@@ -76,15 +80,17 @@ class DeepProxy : public ccl::OutputDriver::DeepTile {
   std::vector<std::pair<uint32_t, std::string>> object_manifest() const override
   {
     std::vector<std::pair<uint32_t, std::string>> result;
-    for (uint64_t i = 0; i < info.object_count; ++i)
+    for (uint64_t i = 0; i < info.object_count; ++i) {
       result.emplace_back(info.objects[i].id, info.objects[i].name);
+    }
     return result;
   }
   std::vector<std::pair<uint32_t, std::string>> holdout_manifest() const override
   {
     std::vector<std::pair<uint32_t, std::string>> result;
-    for (uint64_t i = 0; i < info.holdout_count; ++i)
+    for (uint64_t i = 0; i < info.holdout_count; ++i) {
       result.emplace_back(info.holdouts[i].id, info.holdouts[i].name);
+    }
     return result;
   }
   int population(int, int) const override
@@ -124,11 +130,15 @@ static int32_t CCL_CALL deep_output(ccl_deep_tile *tile, const ccl_deep_info *in
           CCL_ERROR_INVALID_ARGUMENT);
   });
   other.join();
-  if (result.throw_exception == 1)
+  if (result.throw_exception == 1) {
     throw std::runtime_error("host deep error");
-  if (result.throw_exception == 2) throw 42;
-  if (result.fail)
+  }
+  if (result.throw_exception == 2) {
+    throw 42;
+  }
+  if (result.fail) {
     return 1;
+  }
   DeepProxy proxy(tile, *info);
   ccl::DeepOutputDriver writer("", "combined", {}, result.output.string(), "", false);
   writer.write_deep_render_tile(proxy);
@@ -144,7 +154,7 @@ int main(int argc, char **argv)
   ccl_init_params init{sizeof(init), argv[1], argv[3]};
   OK(ccl_init(&init));
   ccl::path_init(argv[1], argv[3]);
-  for (bool transparent : {false, true})
+  for (bool transparent : {false, true}) {
     for (bool ids : {false, true}) {
       ccl_session_params p{sizeof(p)};
       OK(ccl_session_params_default(&p));
@@ -193,8 +203,12 @@ int main(int argc, char **argv)
       np.deep.memory_bytes = deep.memory_bytes;
       np.deep.z_tolerance = deep.z_tolerance;
       reference.set_output_driver(ccl::make_unique<ccl::DeepOutputDriver>(
-          "", "combined", ccl::DeepOutputDriver::LogFunction{},
-          (root / (label + "-native-session.exr")).string(), "", false));
+          "",
+          "combined",
+          ccl::DeepOutputDriver::LogFunction{},
+          (root / (label + "-native-session.exr")).string(),
+          "",
+          false));
       ccl::BufferParams native_buffers;
       native_buffers.width = native_buffers.full_width = 47;
       native_buffers.height = native_buffers.full_height = 20;
@@ -242,4 +256,5 @@ int main(int argc, char **argv)
       printf("PASS deep callback contract: %s (standalone byte comparison pending)\n",
              label.c_str());
     }
+  }
 }

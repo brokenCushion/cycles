@@ -202,7 +202,7 @@ class RenderScheduler {
 
   /* Report time (in seconds) which corresponding part of work took. */
   void report_path_trace_time(const RenderWork &render_work, const double time, bool is_cancelled);
-#ifdef WITH_CYCLES_DEEP_OPAQUE
+#ifdef WITH_CYCLES_DEEP
   /* Pause elapsed scheduling clocks while the deep side channel is running.
    * The caller separately removes this interval from path-tracing statistics. */
   void skip_deep_capture_time(const double seconds)

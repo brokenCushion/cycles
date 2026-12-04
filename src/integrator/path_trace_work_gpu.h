@@ -14,7 +14,7 @@
 #include "integrator/work_tile_scheduler.h"
 
 #include "util/vector.h"
-#ifdef WITH_CYCLES_DEEP_OPAQUE
+#ifdef WITH_CYCLES_DEEP
 #  include "kernel/deep/types.h"
 #endif
 
@@ -27,7 +27,7 @@ struct KernelWorkTile;
  * This implementation suits best devices which have a lot of integrator states, such as GPU. */
 class PathTraceWorkGPU : public PathTraceWork {
  public:
-#ifdef WITH_CYCLES_DEEP_OPAQUE
+#ifdef WITH_CYCLES_DEEP
   double deep_capture_seconds() const { return deep_capture_seconds_; }
   /* Host/device mirrors, medium tracking and contiguous readback scratch.
    * Keep the reservation shared with PathTrace's allocation preflight. */
@@ -185,7 +185,7 @@ class PathTraceWorkGPU : public PathTraceWork {
 
   /* Temporary buffer for passing work tiles to kernel. */
   device_vector<KernelWorkTile> work_tiles_;
-#ifdef WITH_CYCLES_DEEP_OPAQUE
+#ifdef WITH_CYCLES_DEEP
   /* Bounded lane metadata and configured-capacity event planes, allocated lazily. */
   device_vector<KernelDeepRecord> deep_records_;
   device_vector<KernelDeepEvent> deep_events_;

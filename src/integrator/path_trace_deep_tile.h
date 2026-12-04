@@ -1,4 +1,7 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-FileCopyrightText: 2026 Cycles Deep contributors
+ *
+ * SPDX-License-Identifier: Apache-2.0 */
+
 #pragma once
 #include "deep/capture.h"
 #include "session/output_driver.h"
@@ -34,27 +37,70 @@ class PathTraceDeepTile final : public OutputDriver::DeepTile {
   {
     return capture_.population(x, y);
   }
-  void begin_row(int y) const override { capture_.begin_export_row(y); }
-  void end_row(int y) const override { capture_.end_export_row(y); }
+  void begin_row(int y) const override
+  {
+    capture_.begin_export_row(y);
+  }
+  void end_row(int y) const override
+  {
+    capture_.end_export_row(y);
+  }
   size_t volume_row_sample_limit() const override
   {
     return capture_.volume_row_sample_limit();
   }
-  float error() const override { return capture_.error(); }
-    float volume_shader_error() const override { return capture_.volume_shader_error; }
-    bool volume_shader_adaptive() const override { return capture_.volume_shader_adaptive; }
-  float volume_step_min() const override { return capture_.volume_step_min; }
-  float volume_step_max() const override { return capture_.volume_step_max; }
-  float z_tolerance() const override { return capture_.z_tolerance; }
-  bool compact() const override { return capture_.compact; }
+  float error() const override
+  {
+    return capture_.error();
+  }
+  float volume_shader_error() const override
+  {
+    return capture_.volume_shader_error;
+  }
+  bool volume_shader_adaptive() const override
+  {
+    return capture_.volume_shader_adaptive;
+  }
+  float volume_step_min() const override
+  {
+    return capture_.volume_step_min;
+  }
+  float volume_step_max() const override
+  {
+    return capture_.volume_step_max;
+  }
+  float z_tolerance() const override
+  {
+    return capture_.z_tolerance;
+  }
+  bool compact() const override
+  {
+    return capture_.compact;
+  }
   std::vector<std::pair<uint32_t, std::string>> object_manifest() const override
-  { return capture_.object_manifest; }
+  {
+    return capture_.object_manifest;
+  }
   std::vector<std::pair<uint32_t, std::string>> holdout_manifest() const override
-  { return capture_.holdout_manifest; }
-  bool ids() const override { return capture_.ids(); }
-  int sample_limit() const override { return capture_.sample_limit(); }
-  int volume_export_workers() const override { return capture_.volume_export_workers(); }
-  deep::ExportStatistics *export_statistics() const override { return &capture_.export_statistics; }
+  {
+    return capture_.holdout_manifest;
+  }
+  bool ids() const override
+  {
+    return capture_.ids();
+  }
+  int sample_limit() const override
+  {
+    return capture_.sample_limit();
+  }
+  int volume_export_workers() const override
+  {
+    return capture_.volume_export_workers();
+  }
+  deep::ExportStatistics *export_statistics() const override
+  {
+    return &capture_.export_statistics;
+  }
   deep::VolumeCameraSample get_camera_sample(int x, int y, int sample) const override
   {
     if (volume) {

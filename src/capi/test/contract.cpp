@@ -1,4 +1,7 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-FileCopyrightText: 2026 Cycles Deep contributors
+ *
+ * SPDX-License-Identifier: Apache-2.0 */
+
 /* Private white-box tests exercise exception/callback boundaries without adding exports. */
 #include "../cycles_c.cpp"
 #include <cctype>
@@ -70,11 +73,13 @@ static void check_array_defaults()
               ccl::ustring("UTF-8: \xce\xbb"),
               [](auto v) { TEST_CHECK(std::strcmp(v.string_value, "UTF-8: \xce\xbb") == 0); });
   ccl::Transform transform;
-  for (int i = 0; i < 3; ++i)
+  for (int i = 0; i < 3; ++i) {
     transform[i] = ccl::make_float4(i * 4 + 1, i * 4 + 2, i * 4 + 3, i * 4 + 4);
+  }
   check_array(ccl::SocketType::TRANSFORM_ARRAY, CCL_SOCKET_TRANSFORM, transform, [](auto v) {
-    for (int i = 0; i < 12; ++i)
+    for (int i = 0; i < 12; ++i) {
       TEST_CHECK(v.floats[i] == i + 1);
+    }
   });
   check_array(ccl::SocketType::NODE_ARRAY,
               CCL_SOCKET_NODE,
@@ -135,7 +140,9 @@ int main()
     CallbackScope outer;
     log_bridge(ccl::LOG_LEVEL_INFO, "test", "test", "contract");
     TEST_CHECK(in_callback && calls == 2);
-    { CallbackScope nested; }
+    {
+      CallbackScope nested;
+    }
     TEST_CHECK(in_callback);
   }
   TEST_CHECK(!in_callback);
@@ -149,7 +156,7 @@ int main()
     TEST_CHECK(ccl_has_feature(name.c_str(), &supported) == CCL_SUCCESS && supported == 1);
   }
   std::vector<std::thread> readers;
-  for (int i = 0; i < 4; ++i)
+  for (int i = 0; i < 4; ++i) {
     readers.emplace_back([] {
       for (int j = 0; j < 100; ++j) {
         uint32_t count = 0;
@@ -164,8 +171,10 @@ int main()
         TEST_CHECK(n.tail == UINT64_C(0x123456789) && n.node.name);
       }
     });
-  for (auto &reader : readers)
+  }
+  for (auto &reader : readers) {
     reader.join();
+  }
   uint32_t count;
   TEST_CHECK(ccl_device_count(&count) == CCL_SUCCESS);
   const auto native = ccl::Device::available_devices();

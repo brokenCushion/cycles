@@ -11,7 +11,7 @@
 #include "scene/shader.h"
 #include "scene/stats.h"
 #include "session/buffers.h"
-#ifdef WITH_CYCLES_DEEP_OPAQUE
+#ifdef WITH_CYCLES_DEEP
 #  include "session/deep.h"
 #endif
 #include "session/cache_eviction.h"
@@ -48,7 +48,7 @@ class SessionParams {
   bool headless;
   bool background;
 
-#ifdef WITH_CYCLES_DEEP_OPAQUE
+#ifdef WITH_CYCLES_DEEP
   DeepSettings deep;
 #endif
   int samples;

@@ -42,7 +42,7 @@ if(BUILD_TESTING)
 endif()
 
 option(WITH_CYCLES_DEEP_EXR_TESTS "Build synthetic deep OpenEXR writer and tests" OFF)
-if(WITH_CYCLES_DEEP_EXR_TESTS OR WITH_CYCLES_DEEP_OPAQUE)
+if(WITH_CYCLES_DEEP_EXR_TESTS OR WITH_CYCLES_DEEP)
   if(NOT TARGET OpenEXR::OpenEXR)
     find_package(OpenEXR CONFIG REQUIRED)
   endif()

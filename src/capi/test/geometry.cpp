@@ -1,4 +1,7 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-FileCopyrightText: 2026 Cycles Deep contributors
+ *
+ * SPDX-License-Identifier: Apache-2.0 */
+
 #include "../cycles_c.cpp"
 #include <fstream>
 #undef CHECK
@@ -60,8 +63,9 @@ int main(int argc, char **argv)
   CHECK(ccl_node_set_array(mesh, "subd_face_corners", CCL_SOCKET_INT_ARRAY, corners, 5) ==
         CCL_SUCCESS);
   int32_t zero = 0, five = 5;
-  for (const char *key : {"subd_start_corner", "subd_shader", "subd_ptex_offset"})
+  for (const char *key : {"subd_start_corner", "subd_shader", "subd_ptex_offset"}) {
     CHECK(ccl_node_set_array(mesh, key, CCL_SOCKET_INT_ARRAY, &zero, 1) == CCL_SUCCESS);
+  }
   CHECK(ccl_node_set_array(mesh, "subd_num_corners", CCL_SOCKET_INT_ARRAY, &five, 1) ==
         CCL_SUCCESS);
   CHECK(ccl_node_set_array(mesh, "subd_smooth", CCL_SOCKET_BOOLEAN_ARRAY, &zero, 1) ==
@@ -84,26 +88,30 @@ int main(int argc, char **argv)
   for (auto *n : {mesh, hair, points}) {
     auto &g = *static_cast<ccl::Geometry *>(n->native);
     for (int element = 1; element <= 12; ++element) {
-      if (element == CCL_ATTRIBUTE_VOXEL)
+      if (element == CCL_ATTRIBUTE_VOXEL) {
         continue;
+      }
       for (int type = 1; type <= 9; ++type) {
         auto d = descriptor("custom", type, element);
         ccl::AttributeSet *attrs;
         ccl::AttributeStandard standard;
         ccl::ustring name;
-        if (attribute_layout(g, &d, attrs, standard, name) != CCL_SUCCESS)
+        if (attribute_layout(g, &d, attrs, standard, name) != CCL_SUCCESS) {
           continue;
+        }
         auto count = ccl::Attribute::element_size(&g, elements[element], attrs->prim);
         std::vector<float> values(count * payload_size(d) / sizeof(float), 0.25f);
         set(n, d, values.data(), count);
         auto *a = attrs->find(ccl::ustring("custom"));
         CHECK(a && a->size == count && a->type == attribute_types[type] &&
               a->element == elements[element]);
-        if (elements[element] & ccl::ATTR_ELEMENT_IS_NORMAL)
+        if (elements[element] & ccl::ATTR_ELEMENT_IS_NORMAL) {
           CHECK(a->data<ccl::packed_normal>()[0] ==
                 ccl::packed_normal(ccl::make_float3(.25f, .25f, .25f)));
-        else
+        }
+        else {
           CHECK(memcmp(a->data(), values.data(), a->buffer_size(&g, attrs->prim)) == 0);
+        }
       }
     }
   }

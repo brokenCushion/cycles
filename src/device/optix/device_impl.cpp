@@ -26,7 +26,7 @@
 
 #  define __KERNEL_OPTIX__
 #  include "kernel/device/optix/globals.h"
-#ifdef WITH_CYCLES_DEEP_OPAQUE
+#ifdef WITH_CYCLES_DEEP
 #  include "kernel/deep/optix.h"
 #endif
 
@@ -127,7 +127,7 @@ OptiXDevice::~OptiXDevice()
       optixModuleDestroy(builtin_modules[i]);
     }
   }
-#ifdef WITH_CYCLES_DEEP_OPAQUE
+#ifdef WITH_CYCLES_DEEP
   deep_sbt_data.reset();
   if (deep_pipeline) {
     optixPipelineDestroy(deep_pipeline);
@@ -350,7 +350,7 @@ bool OptiXDevice::load_kernels(const uint kernel_features)
       builtin_modules[i] = nullptr;
     }
   }
-#ifdef WITH_CYCLES_DEEP_OPAQUE
+#ifdef WITH_CYCLES_DEEP
   deep_sbt_data.reset();
   if (deep_pipeline) {
     optixPipelineDestroy(deep_pipeline);
@@ -511,7 +511,7 @@ bool OptiXDevice::load_kernels(const uint kernel_features)
     }
 #  endif
 
-#ifdef WITH_CYCLES_DEEP_OPAQUE
+#ifdef WITH_CYCLES_DEEP
     string deep_ptx_data;
     if (!load_optional_module(use_osl_shading ? "kernel_optix_deep_osl" : "kernel_optix_deep", deep_ptx_data))
       return false;
@@ -527,7 +527,7 @@ bool OptiXDevice::load_kernels(const uint kernel_features)
 #  endif
 
     create_optix_module(pool, module_options, base_ptx_data, optix_module, base_result);
-#ifdef WITH_CYCLES_DEEP_OPAQUE
+#ifdef WITH_CYCLES_DEEP
     OptixModuleCompileOptions deep_options = module_options;
     if (use_osl_volume && !DebugFlags().optix.use_debug) {
       /* The adaptive extinction shader is expensive to optimize in the deep
@@ -558,7 +558,7 @@ bool OptiXDevice::load_kernels(const uint kernel_features)
 #  endif
     pool.wait_work();
 
-#ifdef WITH_CYCLES_DEEP_OPAQUE
+#ifdef WITH_CYCLES_DEEP
     if (deep_result != OPTIX_SUCCESS) {
       set_error(string_printf("Failed to load OptiX deep kernel (%s)", optixGetErrorName(deep_result)));
       return false;
@@ -824,7 +824,7 @@ bool OptiXDevice::load_kernels(const uint kernel_features)
   }
 #  endif
 
-#ifdef WITH_CYCLES_DEEP_OPAQUE
+#ifdef WITH_CYCLES_DEEP
   group_descs[PG_RGEN_DEEP_SURFACE].kind = OPTIX_PROGRAM_GROUP_KIND_RAYGEN;
   group_descs[PG_RGEN_DEEP_SURFACE].raygen.module = deep_module;
   group_descs[PG_RGEN_DEEP_SURFACE].raygen.entryFunctionName = "__raygen__kernel_optix_deep_surface";
@@ -973,14 +973,14 @@ bool OptiXDevice::load_kernels(const uint kernel_features)
         pipelines[PIP_INTERSECT], 0, 0, css, pipeline_options.usesMotionBlur ? 3 : 2));
   }
 
-#ifdef WITH_CYCLES_DEEP_OPAQUE
+#ifdef WITH_CYCLES_DEEP
   if (!use_osl_shading)
     load_deep_pipeline(false);
 #endif
   return !have_error();
 }
 
-#ifdef WITH_CYCLES_DEEP_OPAQUE
+#ifdef WITH_CYCLES_DEEP
 void OptiXDevice::load_deep_pipeline(const bool use_osl)
 {
     static_assert(PG_HITV - PG_HITD == DEEP_OPTIX_ALL_HIT_OFFSET);
@@ -1149,7 +1149,7 @@ bool OptiXDevice::load_osl_kernels()
 
   const CUDAContextScope scope(this);
 
-#ifdef WITH_CYCLES_DEEP_OPAQUE
+#ifdef WITH_CYCLES_DEEP
   if (deep_pipeline) {
     optix_assert(optixPipelineDestroy(deep_pipeline));
     deep_pipeline = nullptr;
@@ -1395,7 +1395,7 @@ bool OptiXDevice::load_osl_kernels()
         pipelines[PIP_SHADE], 0, dss, css, pipeline_options.usesMotionBlur ? 3 : 2));
   }
 
-#ifdef WITH_CYCLES_DEEP_OPAQUE
+#ifdef WITH_CYCLES_DEEP
   load_deep_pipeline(osl_globals.use_shading);
 #endif
   /* Copy colorsystem data from OSL to the device. */

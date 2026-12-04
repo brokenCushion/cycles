@@ -1,4 +1,6 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-FileCopyrightText: 2026 Cycles Deep contributors
+ *
+ * SPDX-License-Identifier: Apache-2.0 */
 
 #include "deep/reconstruction.h"
 
@@ -90,30 +92,34 @@ std::vector<SurfaceSample> reconstruct(const PixelLedger &pixel, const bool with
       }
     }
   }
-  std::sort(boundaries.begin(), boundaries.end(), [with_ids](const Boundary &a, const Boundary &b) {
-    if (a.depth != b.depth) {
-      return a.depth < b.depth;
-    }
-    if (with_ids && a.object != b.object)
-      return a.object < b.object;
-    if (a.sample != b.sample) {
-      return a.sample < b.sample;
-    }
-    return a.alpha < b.alpha;
-  });
+  std::sort(
+      boundaries.begin(), boundaries.end(), [with_ids](const Boundary &a, const Boundary &b) {
+        if (a.depth != b.depth) {
+          return a.depth < b.depth;
+        }
+        if (with_ids && a.object != b.object) {
+          return a.object < b.object;
+        }
+        if (a.sample != b.sample) {
+          return a.sample < b.sample;
+        }
+        return a.alpha < b.alpha;
+      });
 
   std::vector<SurfaceSample> result;
   double before = total.value();
   for (size_t i = 0; i < boundaries.size() && before > 0.0;) {
     const double depth = boundaries[i].depth;
     const int object = boundaries[i].object;
-    if (with_ids && object < 0)
+    if (with_ids && object < 0) {
       throw std::invalid_argument("Deep ID surface lacks an object index");
+    }
     int provenance = object, facing = boundaries[i].facing;
     do {
       const Boundary &event = boundaries[i++];
       if (event.object != provenance || event.facing != facing) {
-        provenance = -1; facing = 0;
+        provenance = -1;
+        facing = 0;
       }
       transmittance[event.sample] *= 1.0 - event.alpha;
     } while (i < boundaries.size() && boundaries[i].depth == depth &&

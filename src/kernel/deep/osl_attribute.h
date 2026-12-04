@@ -1,4 +1,7 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-FileCopyrightText: 2026 Cycles Deep contributors
+ *
+ * SPDX-License-Identifier: Apache-2.0 */
+
 #pragma once
 #include "kernel/osl/services_shared.h"
 
@@ -7,17 +10,23 @@ CCL_NAMESPACE_BEGIN
  * weighted sum is estimated by stochastic volume interpolation. Derivatives
  * are zero, as for native volume point evaluation; no RNG is read or advanced. */
 template<typename T>
-ccl_device_inline bool deep_osl_volume_attribute_impl(
-    KernelGlobals kg, ShaderData *sd, const AttributeDescriptor &desc,
-    const TypeDesc type, bool derivatives, void *val)
+ccl_device_inline bool deep_osl_volume_attribute_impl(KernelGlobals kg,
+                                                      ShaderData *sd,
+                                                      const AttributeDescriptor &desc,
+                                                      const TypeDesc type,
+                                                      bool derivatives,
+                                                      void *val)
 {
   const dual<T> data(primitive_volume_attribute<T>(kg, sd, desc, false));
   return set_attribute(data, type, derivatives, val);
 }
 
-ccl_device_inline bool deep_osl_volume_attribute(
-    KernelGlobals kg, ShaderData *sd, const AttributeDescriptor &desc,
-    const TypeDesc type, bool derivatives, void *val)
+ccl_device_inline bool deep_osl_volume_attribute(KernelGlobals kg,
+                                                 ShaderData *sd,
+                                                 const AttributeDescriptor &desc,
+                                                 const TypeDesc type,
+                                                 bool derivatives,
+                                                 void *val)
 {
   switch (desc.type) {
     case NODE_ATTR_FLOAT:

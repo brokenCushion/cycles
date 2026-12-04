@@ -22,7 +22,7 @@ class OptiXDeviceQueue : public CUDADeviceQueue {
   bool enqueue(DeviceKernel kernel,
                const int work_size,
                const DeviceKernelArguments &args) override;
-#ifdef WITH_CYCLES_DEEP_OPAQUE
+#ifdef WITH_CYCLES_DEEP
   ~OptiXDeviceQueue() override;
 
  private:

@@ -1,4 +1,7 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-FileCopyrightText: 2026 Cycles Deep contributors
+ *
+ * SPDX-License-Identifier: Apache-2.0 */
+
 #pragma once
 #include "kernel/deep/camera_depth.h"
 #if defined(WITH_NANOVDB) && (!defined(__KERNEL_GPU__) || defined(__KERNEL_CUDA__))
@@ -30,25 +33,33 @@ ccl_device KernelDeepResult deep_volume_native(KernelGlobals kg,
    * (advection during the shutter) is not captured; preflight rejects it. */
   if ((sd->shader_flag & SD_VOLUME_CUBIC) ||
       ((sd->object_flag & SD_OBJECT_HAS_VOLUME_MOTION) && kernel_data.cam.shuttertime != -1.0f))
+  {
     return {DEEP_FAILED, 0, DEEP_ERROR_STATE};
+  }
   const AttributeDescriptor desc = find_attribute(kg, sd, ATTR_STD_VOLUME_DENSITY);
   if (!is_attribute_found(desc) || desc.element != ATTR_ELEMENT_VOXEL ||
       desc.type != NODE_ATTR_FLOAT)
+  {
     return {DEEP_FAILED, 0, DEEP_ERROR_EXTINCTION};
+  }
   const ccl_global KernelImageTexture &texture = kernel_data_fetch(image_textures, desc.offset);
   const ccl_global KernelImageInfo &info = kernel_data_fetch(image_info, texture.image_info_id);
-  if (info.interpolation != INTERPOLATION_LINEAR)
+  if (info.interpolation != INTERPOLATION_LINEAR) {
     return {DEEP_FAILED, 0, DEEP_ERROR_EXTINCTION};
-  if (info.data_type == IMAGE_DATA_TYPE_NANOVDB_EMPTY)
+  }
+  if (info.data_type == IMAGE_DATA_TYPE_NANOVDB_EMPTY) {
     return {DEEP_COMPLETE, unsigned(first), DEEP_ERROR_NONE};
+  }
   if ((info.data_type != IMAGE_DATA_TYPE_NANOVDB_FLOAT &&
-       info.data_type != IMAGE_DATA_TYPE_NANOVDB_FP16) || !info.data)
+       info.data_type != IMAGE_DATA_TYPE_NANOVDB_FP16) ||
+      !info.data)
+  {
     return {DEEP_FAILED, 0, DEEP_ERROR_EXTINCTION};
+  }
 
   double origin[3] = {double(ray->P.x), double(ray->P.y), double(ray->P.z)};
   double direction[3] = {double(ray->D.x), double(ray->D.y), double(ray->D.z)};
-  const double physical_length = sqrt(direction[0] * direction[0] +
-                                      direction[1] * direction[1] +
+  const double physical_length = sqrt(direction[0] * direction[0] + direction[1] * direction[1] +
                                       direction[2] * direction[2]);
   Transform object_inverse;
   object_fetch_transform_motion_test(kg, sd->object, ray->time, &object_inverse);
@@ -60,8 +71,8 @@ ccl_device KernelDeepResult deep_volume_native(KernelGlobals kg,
     double p[3], d[3];
     for (int axis = 0; axis < 3; ++axis) {
       const float4 row = rows[axis];
-      p[axis] = double(row.x) * origin[0] + double(row.y) * origin[1] +
-                double(row.z) * origin[2] + double(row.w);
+      p[axis] = double(row.x) * origin[0] + double(row.y) * origin[1] + double(row.z) * origin[2] +
+                double(row.w);
       d[axis] = double(row.x) * direction[0] + double(row.y) * direction[1] +
                 double(row.z) * direction[2];
     }
@@ -81,15 +92,49 @@ ccl_device KernelDeepResult deep_volume_native(KernelGlobals kg,
   if (info.data_type == IMAGE_DATA_TYPE_NANOVDB_FP16) {
     const auto *grid = (ccl_global nanovdb::NanoGrid<nanovdb::Fp16> *)info.data;
     const nanovdb::CachedReadAccessor<nanovdb::Fp16> accessor(grid->tree().root());
-    return deep_volume_grid_capture(accessor, origin, direction, start, end, double(scale),
-                                    physical_length, depth_origin, depth_per_t,
-                                    events, density, stride, capacity, first, 16384, eps_ray, kernel_data.film.pad1, object_stream, sd->object, write);
+    return deep_volume_grid_capture(accessor,
+                                    origin,
+                                    direction,
+                                    start,
+                                    end,
+                                    double(scale),
+                                    physical_length,
+                                    depth_origin,
+                                    depth_per_t,
+                                    events,
+                                    density,
+                                    stride,
+                                    capacity,
+                                    first,
+                                    16384,
+                                    eps_ray,
+                                    kernel_data.film.pad1,
+                                    object_stream,
+                                    sd->object,
+                                    write);
   }
   const auto *grid = (ccl_global nanovdb::NanoGrid<float> *)info.data;
   const nanovdb::CachedReadAccessor<float> accessor(grid->tree().root());
-  return deep_volume_grid_capture(accessor, origin, direction, start, end, double(scale),
-                                  physical_length, depth_origin, depth_per_t,
-                                  events, density, stride, capacity, first, 16384, eps_ray, kernel_data.film.pad1, object_stream, sd->object, write);
+  return deep_volume_grid_capture(accessor,
+                                  origin,
+                                  direction,
+                                  start,
+                                  end,
+                                  double(scale),
+                                  physical_length,
+                                  depth_origin,
+                                  depth_per_t,
+                                  events,
+                                  density,
+                                  stride,
+                                  capacity,
+                                  first,
+                                  16384,
+                                  eps_ray,
+                                  kernel_data.film.pad1,
+                                  object_stream,
+                                  sd->object,
+                                  write);
 #else
   return {DEEP_FAILED, 0, DEEP_ERROR_STATE};
 #endif

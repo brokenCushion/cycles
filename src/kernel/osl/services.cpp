@@ -24,7 +24,7 @@
 #include "kernel/osl/services_shared.h"
 #include "kernel/osl/strings.h"
 #include "kernel/osl/types.h"
-#ifdef WITH_CYCLES_DEEP_OPAQUE
+#ifdef WITH_CYCLES_DEEP
 #  include "kernel/deep/osl_attribute.h"
 #endif
 
@@ -233,7 +233,7 @@ bool OSLRenderServices::get_attribute(ShaderGlobals *globals,
   /* find attribute on object */
   const AttributeDescriptor desc = find_attribute(kg, object, sd->prim, name.hash());
   if (is_attribute_found(desc)) {
-#ifdef WITH_CYCLES_DEEP_OPAQUE
+#ifdef WITH_CYCLES_DEEP
     if (sd->runtime_flag & (1 << 15))
       return deep_osl_volume_attribute(kg, sd, desc, type, derivatives, val);
 #endif

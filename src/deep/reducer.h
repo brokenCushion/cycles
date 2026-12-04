@@ -1,4 +1,7 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-FileCopyrightText: 2026 Cycles Deep contributors
+ *
+ * SPDX-License-Identifier: Apache-2.0 */
+
 #pragma once
 
 #include "deep/reconstruction.h"
@@ -253,9 +256,9 @@ class PixelReducer {
   uint64_t fixed_bytes_ = 0;
   std::atomic<uint64_t> table_bytes_{0}, file_total_{0};
   uint64_t compaction_threshold_ = uint64_t(64) * 1024 * 1024;
-  mutable std::atomic<uint64_t> raw_written_{0}, stored_written_{0}, read_bytes_{0},
-      evicted_{0}, reloaded_{0}, compactions_{0}, merges_{0}, merge_ns_{0}, file_peak_{0},
-      sweeps_{0}, evict_ns_{0}, wait_ns_{0}, compact_ns_{0};
+  mutable std::atomic<uint64_t> raw_written_{0}, stored_written_{0}, read_bytes_{0}, evicted_{0},
+      reloaded_{0}, compactions_{0}, merges_{0}, merge_ns_{0}, file_peak_{0}, sweeps_{0},
+      evict_ns_{0}, wait_ns_{0}, compact_ns_{0};
 };
 
 /* One captured surface event of a camera sample (FLOAT capture values). */
@@ -310,7 +313,7 @@ class SurfaceAccumulator {
     float span = 0; /* Deepest original depth merged into this breakpoint. */
     int32_t object = -1;
     int8_t facing = 0;
-    bool mixed = false; /* Events of the key disagree on object or facing. */
+    bool mixed = false;               /* Events of the key disagree on object or facing. */
     double value = 0, correction = 0; /* Kahan state over folded samples. */
     double err = 0;                   /* Ledger in sum units (merges only). */
   };
@@ -345,12 +348,15 @@ class SurfaceAccumulator {
                        const SurfaceAccumulatorSettings &settings,
                        SurfaceAccumulatorStatistics *statistics);
   /* Payload helpers (tests): folded state of a payload and its encoding. */
-  static State decode_state(const unsigned char *data, size_t bytes,
+  static State decode_state(const unsigned char *data,
+                            size_t bytes,
                             const SurfaceAccumulatorSettings &settings,
                             SurfaceAccumulatorStatistics *statistics);
   static std::vector<unsigned char> encode_state(const State &state);
   /* Fold one sample's sorted events (as stored in a leaf) into the state. */
-  static void fold(State &state, const SurfaceEventRecord *events, size_t count,
+  static void fold(State &state,
+                   const SurfaceEventRecord *events,
+                   size_t count,
                    const SurfaceAccumulatorSettings &settings,
                    SurfaceAccumulatorStatistics *statistics);
   static std::vector<SurfaceSample> curve(const State &state, bool ids);

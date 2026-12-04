@@ -288,7 +288,7 @@ void Session::thread_render()
     /* reset number of rendered samples */
     progress.reset_sample();
 
-#ifdef WITH_CYCLES_DEEP_OPAQUE
+#ifdef WITH_CYCLES_DEEP
     try {
       run_main_render_loop();
       path_trace_->write_deep_output();
@@ -548,7 +548,7 @@ bool Session::delayed_reset_buffer_params()
   params = delayed_reset_.session_params;
   buffer_params_ = delayed_reset_.buffer_params;
 
-#ifdef WITH_CYCLES_DEEP_OPAQUE
+#ifdef WITH_CYCLES_DEEP
   if (params.deep.enabled) {
     validate_deep_scene(scene.get(), params);
     if (buffer_params_.width != scene->camera->get_full_width() ||
@@ -750,7 +750,7 @@ bool Session::update_scene(const bool reset_samples)
     profiler.reset(scene->shaders.size(), scene->objects.size());
   }
 
-#ifdef WITH_CYCLES_DEEP_OPAQUE
+#ifdef WITH_CYCLES_DEEP
   if (params.deep.enabled && scene->params.shadingsystem == SHADINGSYSTEM_OSL) {
     validate_deep_osl(scene.get());
   }

@@ -27,7 +27,7 @@ that Gaffer revision. No original dependency package was modified.
 - Core build: 14/14 CTests. Deep build: 23/23, including nine native deep tests.
   Timing observations are provisional and do not determine acceptance.
 
-[Machine-readable evidence](../../../builds/validation/c-api/phase9-final.json)
+[Machine-readable evidence](https://github.com/brokenCushion/cycles/blob/archive/pre-release-2026-11/builds/validation/c-api/phase9-final.json)
 contains hashes, exact differences, library-swap checks and patch hunk ranges.
 
 ## Why the native adapter needed changes
@@ -63,7 +63,7 @@ versions are interchangeable.
 
 ## Reproduction and scope
 
-Guarded drivers are in `../test/gaffer_*.py`. Build/install/output destinations
+Guarded drivers are in the [archived C API test directory](https://github.com/brokenCushion/cycles/tree/archive/pre-release-2026-11/src/capi/test). Build/install/output destinations
 must resolve under `D:/temp/cycles_c_api`; repo writes are limited to durable
 code/docs/small reports. `gaffer_native_baseline.py`, `gaffer_adapt_native.py`
 and `gaffer_stage_adapter.py` reproduce the local host changes. The public header

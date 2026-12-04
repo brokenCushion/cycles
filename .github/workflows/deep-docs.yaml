@@ -8,10 +8,10 @@ name: Deep docs
 on:
   push:
     branches: ["deep-output"]
-    paths: ["**.md", "tools/check_markdown_links.py"]
+    paths: ["**.md", "tools/deep/check_markdown_links.py"]
   pull_request:
     branches: ["deep-output"]
-    paths: ["**.md", "tools/check_markdown_links.py"]
+    paths: ["**.md", "tools/deep/check_markdown_links.py"]
   workflow_dispatch:
 
 permissions:
@@ -28,4 +28,4 @@ jobs:
         with:
           python-version: "3.12"
       - name: Check local links and headings
-        run: python tools/check_markdown_links.py
+        run: python tools/deep/check_markdown_links.py

@@ -2,7 +2,7 @@
 
 Custom Blender uses the same Cycles deep core as the standalone renderer.
 See the [supported scope](SUPPORT.md), [validation policy](VALIDATION.md)
-and accepted [production results](evidence/README.md).
+and accepted [production results](https://github.com/brokenCushion/cycles/blob/archive/pre-release-2026-11/docs/deep/evidence/README.md).
 Run the command examples below from the repository root.
 
 ## Production use
@@ -231,11 +231,11 @@ developer environment. NVCC still uses its supported MSVC host compiler.
 The existing toolchain under `D:/CyclesDeepScratch/` is read-only. Redirect
 `TEMP`, `TMP`, `CUDA_CACHE_PATH` and `OPTIX_CACHE_PATH` under the new output root.
 
-Use `tools/prepare_blender_deep.py` on a clean pinned Blender checkout. It
+Use `tools/deep/prepare_blender_deep.py` on a clean pinned Blender checkout. It
 applies the core and host adapter; do not rerun it over an existing dirty overlay.
 
 ```powershell
-cmake -S D:/temp/cycles_deep_blender_ui/blender-clean -B D:/temp/cycles_deep_blender_ui/build -G Ninja -C tools/blender_deep_build.cmake -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=clang-cl -DCMAKE_CXX_COMPILER=clang-cl -DCMAKE_C_FLAGS=-m64 -DCMAKE_CXX_FLAGS=-m64 -DLIBDIR=D:/Projects/cycles_deep/lib/windows_x64 -DCMAKE_INSTALL_PREFIX=D:/temp/cycles_deep_blender_ui/install -DOPTIX_ROOT_DIR=D:/CyclesDeepScratch/optix-dev-8.0 -DCYCLES_RUNTIME_OPTIX_ROOT_DIR=D:/CyclesDeepScratch/optix-dev-8.0 -DCYCLES_CUDA_BINARIES_ARCH=sm_86 -DWITH_CYCLES_DEEP_OPAQUE=ON
+cmake -S D:/temp/cycles_deep_blender_ui/blender-clean -B D:/temp/cycles_deep_blender_ui/build -G Ninja -C tools/deep/support/blender_deep_build.cmake -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=clang-cl -DCMAKE_CXX_COMPILER=clang-cl -DCMAKE_C_FLAGS=-m64 -DCMAKE_CXX_FLAGS=-m64 -DLIBDIR=D:/Projects/cycles_deep/lib/windows_x64 -DCMAKE_INSTALL_PREFIX=D:/temp/cycles_deep_blender_ui/install -DOPTIX_ROOT_DIR=D:/CyclesDeepScratch/optix-dev-8.0 -DCYCLES_RUNTIME_OPTIX_ROOT_DIR=D:/CyclesDeepScratch/optix-dev-8.0 -DCYCLES_CUDA_BINARIES_ARCH=sm_86 -DWITH_CYCLES_DEEP_OPAQUE=ON
 cmake --build D:/temp/cycles_deep_blender_ui/build --target install --parallel 24
 ```
 
@@ -244,12 +244,11 @@ is separate and does not include this feature.
 
 ## Render and review
 
-This legacy surface validator expects strict output (`Z == ZBack`).
+The [archived Gaffer review commands](https://github.com/brokenCushion/cycles/blob/archive/pre-release-2026-11/docs/deep/BLENDER.md#render-and-review)
+use the legacy surface validator, which expects strict output (`Z == ZBack`).
 
 ```powershell
-& D:/temp/cycles_deep_blender_ui/install/blender.exe --factory-startup --background --disable-autoexec test-assets/blender/blender-3.5-splash.blend --python-exit-code 1 --python tools/render_blender_deep_scene.py -- --output D:/temp/cycles_deep_blender_ui/review --samples 4 --percentage 10 --deep --deep-error strict
-& builds/build-gaffer/gaffer-1.7.2.0-windows/bin/gaffer.cmd env python src/deep/validate_blender_deep_gaffer.py D:/temp/cycles_deep_blender_ui/review
-& builds/build-gaffer/gaffer-1.7.2.0-windows/bin/gaffer.cmd D:/temp/cycles_deep_blender_ui/review/blender_deep_review.gfr
+& D:/temp/cycles_deep_blender_ui/install/blender.exe --factory-startup --background --disable-autoexec test-assets/blender/blender-3.5-splash.blend --python-exit-code 1 --python tools/deep/render_blender_deep_scene.py -- --output D:/temp/cycles_deep_blender_ui/review --samples 4 --percentage 10 --deep --deep-error strict
 ```
 
 `deep_error` defaults to `1e-3`. Set it to `0` in Blender for strict output;
@@ -265,7 +264,7 @@ cubic capture. The validation policy records the budget split.
 For a beauty comparison, repeat into a separate output directory without `--deep`.
 Use identical device, samples and resolution. The helper preserves scene geometry,
 materials and camera, disables compositing/sequencing, and never saves the source.
-VDB fixtures use `tools/create_vdb_deep_scene.py`; rendering requires
+VDB fixtures use [`tools/create_vdb_deep_scene.py`](https://github.com/brokenCushion/cycles/blob/archive/pre-release-2026-11/tools/create_vdb_deep_scene.py); rendering requires
 `--deep --deep-volume`. See the [VDB contract](../../src/deep/README.md#native-vdb-capture).
 
 Qualification uses Blender's bundled colour configuration. Gaffer's launcher
@@ -316,7 +315,7 @@ DOF points are camera-depth projections, not exact lens-ray hit positions.
   qualified path. Both modes use the same Deep output driver, path rules and
   opt-in CSV setting. Viewport rendering and baking do not enable deep capture.
   Small CPU cancellation, consecutive-render and animation-frame checks passed;
-  see the [UI verification report](../../builds/validation/blender-deep-ui/README.md)
+  see the [UI verification report](https://github.com/brokenCushion/cycles/blob/archive/pre-release-2026-11/builds/validation/blender-deep-ui/README.md)
   for results, the OptiX byte-identity check and remaining F12 follow-up.
 - Old files with `scene.cycles.use_deep_output` enabled migrate to their single
   render view layer. Existing settings and non-empty path overrides are preserved;
@@ -325,7 +324,7 @@ DOF points are camera-depth projections, not exact lens-ray hit positions.
 - Optional `--deep-ids` / `use_deep_ids` writes per-sample UINT `id` and
   `cycles:deepIDManifest` (hex ID to object name), using Cycles Cryptomatte
   MurmurHash3 seed 0. Different objects retain overlapping samples. Select IDs
-  as UINT before Gaffer converts channels to FLOAT; `tools/compare_deep_ids.py`
+  as UINT before Gaffer converts channels to FLOAT; `tools/deep/compare_deep_ids.py`
   provides exact selection and combined-alpha validation. IDs-off retains legacy
   output. Strict + IDs is rejected; IDs require a numeric deep error setting.
   Same-object depth merging and holdouts are qualified within the support matrix.
@@ -340,7 +339,7 @@ DOF points are camera-depth projections, not exact lens-ray hit positions.
   Each layer publishes independently; there is no multi-file transaction.
   Other layers render normally.
   No automatic tiling remains required; multi-view renders write one deep file per view.
-  See the [multi-layer verification](BLENDER_DEEP_MULTILAYER_RESULTS.md).
+  See the [multi-layer verification](https://github.com/brokenCushion/cycles/blob/archive/pre-release-2026-11/docs/deep/BLENDER_DEEP_MULTILAYER_RESULTS.md).
 - Prefer **indirect-only** over holdout to separate objects into deep layers.
   Indirect-only objects contribute lighting but no camera-visible deep samples;
   excluded collections contribute neither. Holdout objects retain deep opacity
@@ -361,9 +360,8 @@ orthographic camera, DOF, adaptive sampling and CPU denoising. Optimized deep ou
 is byte-identical to its baseline, with exact beauty RGBA. Gaffer review passed;
 the user's recovered graph edits were preserved separately.
 
-Current artifacts: `builds/validation/blender-deep/scene-compact-deep/`.
 Numerical reports and timing qualifications live in
-[measured results](evidence/README.md); historical build narratives remain
+[measured results](https://github.com/brokenCushion/cycles/blob/archive/pre-release-2026-11/docs/deep/evidence/README.md); historical build narratives remain
 in Git history.
 
 ## Accepted landscape production
@@ -373,8 +371,8 @@ adaptive beauty samples, with GPU OIDN, IDs, error1e-3 and default z1e-4.
 Both all-samples and deep64 outputs passed. Original source assets are unchanged.
 The accepted renders use an 8192 MiB deep memory budget and up to 8192 events;
 unsupported inputs or exhausted capacities fail explicitly. See the
-[production evidence](evidence/README.md) for final files, settings and timings.
-Earlier hardware-budget experiments remain in the [archive](ARCHIVED_REPORTS.md).
+[production evidence](https://github.com/brokenCushion/cycles/blob/archive/pre-release-2026-11/docs/deep/evidence/README.md) for final files, settings and timings.
+Earlier hardware-budget experiments remain in the [archive](https://github.com/brokenCushion/cycles/blob/archive/pre-release-2026-11/docs/deep/ARCHIVED_REPORTS.md).
 
 ## OSL surface capture
 
@@ -418,7 +416,7 @@ recorded in the [validation policy](VALIDATION.md).
 Run the scanner inside this custom Blender before submitting a render:
 
 ```powershell
-& D:/temp/cycles_deep_multilayer/install/blender.exe --background --disable-autoexec scene.blend --python tools/scan_blender_deep_scene.py -- --report D:/temp/cycles_deep_multilayer/scan.json --frame 1
+& D:/temp/cycles_deep_multilayer/install/blender.exe --background --disable-autoexec scene.blend --python tools/deep/scan_blender_deep_scene.py -- --report D:/temp/cycles_deep_multilayer/scan.json --frame 1
 ```
 
 Omit `--frame` to inspect the current frame; use `--layer BG` to restrict geometry
@@ -435,7 +433,7 @@ Path resolution covers standard blend/scene/camera/resolution/FPS/view-layer
 variables and frame/extension rules; unavailable project variables are reported
 explicitly instead of inventing a destination. No BLOCK does not qualify a scene.
 
-`tools/test_scan_blender_deep_scene.py` compares scanner verdicts with tiny CPU
+[`tools/test_scan_blender_deep_scene.py`](https://github.com/brokenCushion/cycles/blob/archive/pre-release-2026-11/tools/test_scan_blender_deep_scene.py) compares scanner verdicts with tiny CPU
 renders and reports every mismatch, including conservative constant-folding
 false positives. Run it in Blender with `--python-exit-code 1` and a fresh output
 directory after `--`.
@@ -461,7 +459,7 @@ not paths. `render.frame_path()` supplies native validation for render.filepath;
 the pinned RNA/Python bindings expose no general File Output/deep-template
 validator, so those use the source-derived rules without editing RNA.
 
-`tools/test_blender_deep_path_templates.py` provides isolated render-backed path
+[`tools/test_blender_deep_path_templates.py`](https://github.com/brokenCushion/cycles/blob/archive/pre-release-2026-11/tools/test_blender_deep_path_templates.py) provides isolated render-backed path
 fixtures. Pass a fresh output directory and case after `--`; cases include
 `valid`, `view_layer`, `brace`, `deep`, `format`, `string_format`, `directory`,
 `item`, `render`, and `numeric`. Invalid compositor paths can log an error without

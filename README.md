@@ -7,7 +7,7 @@ of one flattened alpha value per pixel, a deep file stores opacity at multiple
 depths. That lets you slice through clouds, inspect overlapping geometry, and
 select objects by ID in a compositing workflow.
 
-![Gaffer showing the landscape beauty, deep point cloud and connected review graph](docs/deep/evidence/gaffer-review.png)
+![Gaffer showing the landscape beauty, deep point cloud and connected review graph](docs/images/gaffer-review.png)
 
 *Beauty on the left, a deep point-cloud preview on the right, and the connected
 Gaffer review graph below. User-supplied screenshot, preserved unchanged.*
@@ -78,10 +78,6 @@ setting.
 | Deep EXR size | 1.99 GB | 705 MB |
 | Deep samples in file | 281.8 million | 86.1 million |
 
-| All-samples beauty | 64-sample deep capture, same beauty settings |
-| --- | --- |
-| ![All-samples production beauty](docs/deep/evidence/beauty-all.png) | ![64-sample production beauty](docs/deep/evidence/beauty-64.png) |
-
 `Deep Samples` in Blender's **View Layer → Passes → Deep** panel controls
 how many accepted camera rays per pixel contribute to deep capture: `0` uses all,
 and `64` uses the first 64 (or fewer if adaptive sampling stops earlier).
@@ -91,7 +87,7 @@ The deep sample cap does **not** lower beauty sampling. It trades deep sampling
 quality for capture and export cost. The error tolerance controls curve
 approximation; it does not bound the sampling difference between these two runs.
 
-See the [render evidence](docs/deep/evidence/README.md) for depth-cut images,
+See the [render evidence](https://github.com/brokenCushion/cycles/blob/archive/pre-release-2026-11/docs/deep/evidence/README.md) for depth-cut images,
 memory measurements, validation results, checksums and scene attribution.
 Both [production deep EXRs are available as release downloads](https://github.com/brokenCushion/cycles/releases/tag/deep-output-evidence-2026-10-10).
 The scene is **Scanlands by Piotr Krynski**, distributed under CC-BY-SA;
@@ -135,7 +131,7 @@ For implementation details and the final qualification rules, see the
 - **Deep RGB:** store colour alongside opacity and depth for deep compositing.
   Current deep files contain alpha, depth and optional object IDs; beauty is separate.
 - **OSL shader AOVs on CPU and OptiX:** support custom colour/value render passes
-  from OSL materials. This is a [planned side project](docs/plans/OSL_AOV.md),
+  from OSL materials. This is a [planned side project](https://github.com/brokenCushion/cycles/blob/archive/pre-release-2026-11/docs/plans/OSL_AOV.md),
   separate from deep output. OSL surface and volume deep capture already works
   on these backends within the support matrix.
 
@@ -146,7 +142,7 @@ These are future directions, with no committed implementation schedule.
 Built on [Cycles](https://www.cycles-renderer.org), Blender's path tracing renderer.
 Cycles can also be built as a standalone application or a Hydra render delegate.
 The renderer is licensed under [Apache 2.0](LICENSE); image attribution and terms
-are recorded on the [evidence page](docs/deep/evidence/README.md).
+are recorded on the [evidence page](https://github.com/brokenCushion/cycles/blob/archive/pre-release-2026-11/docs/deep/evidence/README.md).
 
 For upstream development and support channels, see
 [Cycles development](https://www.cycles-renderer.org/development/).

@@ -3,9 +3,9 @@
 This is the final approved policy extracted from Section 2 of the completed
 optimization plan. Organization has changed; gates, thresholds and references
 have not. The full decision history is recoverable through the
-[archive index](ARCHIVED_REPORTS.md).
+[archive index](https://github.com/brokenCushion/cycles/blob/archive/pre-release-2026-11/docs/deep/ARCHIVED_REPORTS.md).
 
-Phases 0–9 are accepted. [Production evidence](evidence/README.md) records both
+Phases 0–9 are accepted. [Production evidence](https://github.com/brokenCushion/cycles/blob/archive/pre-release-2026-11/docs/deep/evidence/README.md) records both
 full-resolution OptiX outputs, measurements, build identity and the final
 root-cause resolution. [Support](SUPPORT.md) defines the qualified scope.
 Use the [regression guide](../../src/deep/README.md#regression-command) to run checks.
@@ -38,7 +38,7 @@ other data channels) and deterministic headers. Exclude only run metadata:
 Data-describing headers remain mandatory, including `deepError`, `deepSamples`,
 `deepScope`, manifests, channel types and compression. The comparator uses an
 explicit run-metadata allowlist; unknown attributes are compared, not guessed.
-`tools/compare_deep_identity.py` checks every encoded count/pixel chunk and
+`tools/deep/compare_deep_identity.py` checks every encoded count/pixel chunk and
 every deterministic header byte; files are never rewritten for comparison.
 
 ## Cross-build and cross-backend comparisons
@@ -263,7 +263,7 @@ and all 12 raw channels within the recorded floors: normal/albedo 4 ULP of 1,
 other channels 4 ULP of the reference. The pair passed, also satisfying the
 stricter reference-value reproduced-state rule. It resolves beauty only; both
 production outputs separately passed their deep-alpha gates. Original flags
-and resolution reports remain separate in the [evidence](evidence/README.md).
+and resolution reports remain separate in the [evidence](https://github.com/brokenCushion/cycles/blob/archive/pre-release-2026-11/docs/deep/evidence/README.md).
 
 ## Validation workflow
 

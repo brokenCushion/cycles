@@ -24,12 +24,15 @@ function(cycles_c_keep_registrations target)
   endforeach()
 endfunction()
 
+set(CYCLES_C_API_TOOLS "${CMAKE_CURRENT_SOURCE_DIR}/../../tools/deep/c_api")
+
 if(WIN32)
   find_package(Python3 REQUIRED COMPONENTS Interpreter)
-  execute_process(COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/generate_dispatch.py
+  execute_process(COMMAND ${Python3_EXECUTABLE} "${CYCLES_C_API_TOOLS}/generate_dispatch.py"
     ${CMAKE_CURRENT_SOURCE_DIR}/cycles_c.h ${CMAKE_CURRENT_BINARY_DIR}/dispatch
     COMMAND_ERROR_IS_FATAL ANY)
-  set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS cycles_c.h generate_dispatch.py)
+  set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
+    cycles_c.h "${CYCLES_C_API_TOOLS}/generate_dispatch.py")
   if(CMAKE_BUILD_TYPE STREQUAL "Debug")
     set(_capi_dependencies ${PLATFORM_BUNDLED_LIBRARIES_DEBUG})
   else()
@@ -37,10 +40,11 @@ if(WIN32)
   endif()
   list(JOIN _capi_dependencies "\n" _capi_dependency_paths)
   file(WRITE ${CMAKE_CURRENT_BINARY_DIR}/dispatch/dependency-paths.txt "${_capi_dependency_paths}\n")
-  execute_process(COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/generate_versions.py
+  execute_process(COMMAND ${Python3_EXECUTABLE} "${CYCLES_C_API_TOOLS}/generate_versions.py"
     ${CMAKE_CURRENT_BINARY_DIR}/dispatch/dependency-paths.txt
     ${CMAKE_CURRENT_BINARY_DIR}/dispatch/dependency_versions.inc COMMAND_ERROR_IS_FATAL ANY)
-  set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS generate_versions.py ${_capi_dependencies})
+  set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
+    "${CYCLES_C_API_TOOLS}/generate_versions.py" ${_capi_dependencies})
   add_library(cycles_c_backend_private SHARED cycles_c.cpp backend.cpp)
   target_include_directories(cycles_c_backend_private PRIVATE .. ${CMAKE_CURRENT_BINARY_DIR}/dispatch ${CMAKE_CURRENT_SOURCE_DIR})
   target_link_libraries(cycles_c_backend_private PRIVATE ${LIB})
@@ -162,10 +166,10 @@ if(BUILD_TESTING)
 
   find_package(Python3 REQUIRED COMPONENTS Interpreter)
   add_test(NAME cycles_c_source_inventory COMMAND ${Python3_EXECUTABLE}
-    ${CMAKE_CURRENT_SOURCE_DIR}/test/source_inventory.py ${CMAKE_CURRENT_SOURCE_DIR}/..
+    "${CYCLES_C_API_TOOLS}/test/source_inventory.py" ${CMAKE_CURRENT_SOURCE_DIR}/..
     $<TARGET_FILE:cycles_c> ${CMAKE_CURRENT_BINARY_DIR}/source-inventory.json)
   add_test(NAME cycles_c_reflection COMMAND ${Python3_EXECUTABLE}
-    ${CMAKE_CURRENT_SOURCE_DIR}/test/compare_reflection.py
+    "${CYCLES_C_API_TOOLS}/test/compare_reflection.py"
     $<TARGET_FILE:cycles_c_host> $<TARGET_FILE:cycles_c_native_dump> $<TARGET_FILE:cycles_c>
     ${CMAKE_INSTALL_PREFIX} ${CMAKE_CURRENT_BINARY_DIR} ${CMAKE_CURRENT_BINARY_DIR}/reflection.json)
   if(WIN32)
@@ -174,7 +178,7 @@ if(BUILD_TESTING)
     find_program(CCL_EXPORT_TOOL NAMES nm REQUIRED)
   endif()
   add_test(NAME cycles_c_exports COMMAND ${Python3_EXECUTABLE}
-    ${CMAKE_CURRENT_SOURCE_DIR}/test/check_exports.py ${CCL_EXPORT_TOOL} $<TARGET_FILE:cycles_c>)
+    "${CYCLES_C_API_TOOLS}/test/check_exports.py" ${CCL_EXPORT_TOOL} $<TARGET_FILE:cycles_c>)
   set_tests_properties(cycles_c_host cycles_c_contract cycles_c_exports cycles_c_source_inventory
     cycles_c_reflection PROPERTIES TIMEOUT 60)
 endif()

@@ -8,10 +8,10 @@ Hosted runners have no GPU, so both are CPU only.
 `.github/workflows/deep.yaml` (skipped for documentation-only changes):
 
 - **Python tests (no Blender)**: the self-contained Python checks
-  (`tools/test_beauty_build_identity.py`, `tools/test_deep_batch_schedule.py`,
-  `tools/test_deep_identity.py`, `tools/test_deep_regression_resume.py`,
-  `src/deep/test_cuda_beauty_gate.py`). Tests that import `bpy`, Gaffer or
-  OpenEXR, such as `tools/test_scan_blender_deep_scene.py`, need Blender or a
+  (`tools/deep/tests/test_beauty_build_identity.py`, `tools/deep/tests/test_deep_batch_schedule.py`,
+  `tools/deep/tests/test_deep_identity.py`, `tools/deep/tests/test_deep_regression_resume.py`,
+  `tools/deep/tests/test_cuda_beauty_gate.py`). Tests that import `bpy`, Gaffer or
+  OpenEXR, such as [`tools/test_scan_blender_deep_scene.py`](https://github.com/brokenCushion/cycles/blob/archive/pre-release-2026-11/tools/test_scan_blender_deep_scene.py), need Blender or a
   local tool installation and are not run here.
 - **Deep reference tests** on Linux and Windows: the source-only `src/deep`
   CMake project and its four CTests. No precompiled libraries are needed.
@@ -19,13 +19,13 @@ Hosted runners have no GPU, so both are CPU only.
   with `src/cmake/make_update.py` (cached like upstream Cycles' own CI), builds
   with CUDA, OptiX, HIP, USD and Hydra off and deep capture on, runs the deep
   CTests (`ctest -R "cycles_deep|cycles_version"`) and renders
-  `tools/deep_alpha_scene.xml` on the CPU. `tools/check_deep_alpha.py` then
+  `tools/deep/support/deep_alpha_scene.xml` on the CPU. `tools/deep/check_deep_alpha.py` then
   checks that the deep EXR is valid and that its flattened alpha matches the
   beauty alpha. The render files are uploaded as the `deep-render-check` artifact.
   ccache keeps rebuilds short.
 
 `.github/workflows/deep-docs.yaml` checks local Markdown links and headings
-with `tools/check_markdown_links.py` when Markdown files change.
+with `tools/deep/check_markdown_links.py` when Markdown files change.
 
 The upstream `.github/workflows/ci.yaml` is unchanged; it only runs when the
 `CI_ENABLE` secret is set.
@@ -36,9 +36,9 @@ locally; see [developer verification](DEVELOPMENT.md) and the
 
 ## Windows release of Blender with deep output
 
-`tools/build_release.py` builds the release the same way as the development
+`tools/deep/build_release.py` builds the release the same way as the development
 builds: a clean pinned Blender checkout, the deep overlay from
-`tools/prepare_blender_deep.py`, the `tools/blender_deep_build.cmake` options,
+`tools/deep/prepare_blender_deep.py`, the `tools/deep/support/blender_deep_build.cmake` options,
 clang-cl, Ninja, CUDA 12.8 (cubins for `sm_86`) and OptiX 8.0 (PTX).
 All output goes under `--out`; the existing Blender checkout is only read
 (it is cloned with `git clone --shared`).
@@ -55,8 +55,8 @@ $common = @('--out', 'D:/temp/cycles_deep_bounded/releaseci',
   '--ninja', "$T/ninja/ninja.exe", '--clang-cl', "$T/llvm-20.1.8/bin/clang-cl.exe",
   '--cuda', "$T/cuda-12.8.0", '--optix', 'D:/CyclesDeepScratch/optix-dev-8.0',
   '--cuda-host', 'C:/Program Files/Microsoft Visual Studio/2022/Community/VC/Tools/MSVC/14.44.35207/bin/Hostx64/x64/cl.exe')
-python tools/build_release.py source configure build @common --jobs 16
-python tools/build_release.py package smoke @common
+python tools/deep/build_release.py source configure build @common --jobs 16
+python tools/deep/build_release.py package smoke @common
 ```
 
 The steps:
@@ -70,10 +70,10 @@ The steps:
 3. **package**: `<out>/dist/<name>.zip` with `README.txt` (from
    `docs/deep/RELEASE_README.txt`) and `SHA256SUMS.txt`. Debug symbols (`.pdb`)
    and Python caches are left out, as in earlier packages.
-4. **smoke**: builds a small fixture with `tools/make_deep_alpha_fixture.py`
+4. **smoke**: builds a small fixture with `tools/deep/support/make_deep_alpha_fixture.py`
    (an opaque sphere behind a half-transparent plane on a transparent film),
-   renders it headless with `tools/render_blender_deep_scene.py` on the CPU and
-   then on OptiX, one after the other, and runs `tools/check_deep_alpha.py` with
+   renders it headless with `tools/deep/render_blender_deep_scene.py` on the CPU and
+   then on OptiX, one after the other, and runs `tools/deep/check_deep_alpha.py` with
    Blender's bundled Python. Each run must write a valid deep EXR whose flattened
    alpha matches the beauty alpha within twice the file's transmittance error
    bound. Use `--smoke-devices CPU` on a machine without an NVIDIA GPU.

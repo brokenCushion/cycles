@@ -35,9 +35,9 @@ jobs:
       - name: Run tests
         run: |
           set -e
-          for test in tools/test_beauty_build_identity.py tools/test_deep_batch_schedule.py \
-                      tools/test_deep_identity.py tools/test_deep_regression_resume.py \
-                      src/deep/test_cuda_beauty_gate.py; do
+          for test in tools/deep/tests/test_beauty_build_identity.py tools/deep/tests/test_deep_batch_schedule.py \
+                      tools/deep/tests/test_deep_identity.py tools/deep/tests/test_deep_regression_resume.py \
+                      tools/deep/tests/test_cuda_beauty_gate.py; do
             echo "::group::$test"
             python "$test"
             echo "::endgroup::"
@@ -129,8 +129,8 @@ jobs:
           mkdir -p render
           ./install/cycles --background --device CPU --threads 4 --width 64 --height 48 --samples 16 \
             --output render/beauty.exr --deep-output render/scene.deep.exr --deep-error 0.001 \
-            --deep-transparent tools/deep_alpha_scene.xml
-          python tools/check_deep_alpha.py render/scene.deep.exr render/beauty.exr --json render/alpha_check.json
+            --deep-transparent tools/deep/support/deep_alpha_scene.xml
+          python tools/deep/check_deep_alpha.py render/scene.deep.exr render/beauty.exr --json render/alpha_check.json
 
       - name: Upload render check
         if: always()

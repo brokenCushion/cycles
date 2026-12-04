@@ -32,6 +32,13 @@ install*/
 # OSL compiled examples
 examples/osl/*.oso
 
-# Large downloaded/user-supplied test assets (see test-assets/ASSET_INVENTORY.md)
+# Large downloaded or user-supplied test assets.
 /test-assets/blender/
 /test-assets/vdb/
+
+# Generated deep render and regression outputs.
+/builds/validation/
+/deep-renders/
+/deep-regression/
+*.deep.exr
+*.deep.exr.samples.csv

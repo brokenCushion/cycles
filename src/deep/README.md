@@ -6,8 +6,8 @@ and [validation policy](../../docs/deep/VALIDATION.md). Deep RGB remains deferre
 
 - [Support matrix](../../docs/deep/SUPPORT.md), [Blender usage](../../docs/deep/BLENDER.md)
   and [Gaffer node](gaffer/README.md).
-- [Approved M8 release record](../../docs/deep/M8_RELEASE_VALIDATION.md) and
-  [archived historical reports](../../docs/deep/ARCHIVED_REPORTS.md).
+- [Approved M8 release record](https://github.com/brokenCushion/cycles/blob/archive/pre-release-2026-11/docs/deep/M8_RELEASE_VALIDATION.md) and
+  [archived historical reports](https://github.com/brokenCushion/cycles/blob/archive/pre-release-2026-11/docs/deep/ARCHIVED_REPORTS.md).
 
 ## Code map
 
@@ -21,14 +21,13 @@ Use Python with NumPy, psutil and OpenEXR 3.x, from the repository root. Supply
 a configuration for the executable and preserved reference set you are qualifying:
 
 ```text
-python tools/run_deep_regression.py --config <qualified-build.json> --optix --cuda-beauty <beauty-targets.json>
+python tools/deep/run_deep_regression.py --config <qualified-build.json> --output-root <output-dir> --optix --cuda-beauty <beauty-targets.json>
 ```
 
-`tools/deep_regression_config.json` records historical local build paths, source baseline,
-fixture/golden paths, build registry and CUDA resource baseline. Verify executable
-paths rather than assuming those historical installs are current. Supply another
-file with `--config` for the current build; register its provenance with
-`tools/record_beauty_build.py` first. A stale executable or changed beauty source
+The [archived regression config](https://github.com/brokenCushion/cycles/blob/archive/pre-release-2026-11/tools/deep_regression_config.json) documents the build registry,
+fixture paths and CUDA resource baseline. Create a config for your current build
+and available fixtures. Register the executable provenance with
+`tools/deep/support/record_beauty_build.py` first. A stale executable or changed beauty source
 fails explicitly. GPU-side changes require the separate `--cuda-beauty FILE`
 stage (JSON `targets`: run-relative case, references, pool, seed_references,
 snapshot_off/on/build). It applies the unchanged policy in the plan.
@@ -45,20 +44,20 @@ The default checks nine CTests, CPU/CUDA matrices, boundaries, exact CPU beauty,
 75 kernel resources, strict 81/81 and numeric 30/30 identity, plus surface,
 transparency, adaptive, DOF, motion, overlap/UINT IDs, holdout and small landscape.
 The numerical oracle and SDK reader replace overlapping Gaffer numerical runs;
-the legacy `validate_*_gaffer.py` tools remain for optional reader/interactive review.
-Large output and TEMP/TMP are owned by `D:/CyclesDeepScratch/regression/<run-id>/`.
-Passing runs remove their own intermediates; `--keep` preserves them. Failed runs
-retain evidence. Only small reports remain in `builds/validation/deep-regression/`.
+the [archived Gaffer validators](https://github.com/brokenCushion/cycles/tree/archive/pre-release-2026-11/src/deep) provide optional reader and interactive review.
+Render output, reports, and temporary files live under `--output-root`.
+Passing runs remove their own intermediates unless `--keep` is set. Failed runs
+retain evidence.
 Cleanup refuses reparse points and never touches golden or historical directories.
 
-Historical `.samples.csv.zip` files stream directly through `sample_csv.py`;
-identity/beauty checks still read the retained EXRs. `archive_deep_samples.py`
+Historical `.samples.csv.zip` files stream through `tools/deep/support/sample_csv.py`.
+Identity and beauty checks still read the retained EXRs. [The archived sample archiver](https://github.com/brokenCushion/cycles/blob/archive/pre-release-2026-11/tools/archive_deep_samples.py)
 requires an inventory and `--replace-verified`; it verifies every decompressed
 byte and journals the digest before replacing an approved physical CSV.
 
 The standalone reference remains buildable with `cmake -S src/deep -B builds/build-deep`.
 Renderer builds enable `WITH_CYCLES_DEEP_OPAQUE`, `WITH_CYCLES_DEEP_TESTS` and
-`BUILD_TESTING`. Run `tools/test_deep_regression.py` for storage/reader self-checks.
+`BUILD_TESTING`. Run `tools/deep/tests/test_deep_regression.py` for storage/reader self-checks.
 
 ## Numerical contract
 
@@ -80,7 +79,7 @@ UINT `id` channel. `cycles:deepIDManifest` maps raw MurmurHash3 seed-0 hashes to
 object names. Reconstruction preserves object tags through camera averaging;
 different objects retain overlapping intervals. IDs-off follows the original path.
 Strict + IDs is rejected at preflight; IDs require a numeric error setting.
-Use `tools/compare_deep_ids.py` for exact UINT selection before a FLOAT reader.
+Use `tools/deep/compare_deep_ids.py` for exact UINT selection before a FLOAT reader.
 
 Object holdout flags and Holdout surface closures retain their normal camera
 opacity in deep; native beauty keeps its matte colour/alpha. With IDs,
@@ -131,8 +130,8 @@ footprint and rebase notes.
 
 ## OSL surface checks
 
-Create fixtures with `tools/create_osl_deep_cases.py` in Blender background mode,
-then run `tools/run_osl_deep_checks.py --blender EXE --cases CASES.json --root D:/OUTPUT --report REPORT.json`.
+Create fixtures with [`tools/create_osl_deep_cases.py`](https://github.com/brokenCushion/cycles/blob/archive/pre-release-2026-11/tools/create_osl_deep_cases.py) in Blender background mode,
+then run [`tools/run_osl_deep_checks.py --blender EXE --cases CASES.json --root D:/OUTPUT --report REPORT.json`](https://github.com/brokenCushion/cycles/blob/archive/pre-release-2026-11/tools/run_osl_deep_checks.py).
 Checks include native-alpha/oracle/depth cuts, CPU exact beauty, OptiX's 20-control
 beauty policy, and same-build identity. `--pristine FILE` supplies hash-checked
 native Blender evidence for the case-specific cross-backend waiver in the plan;
@@ -149,13 +148,13 @@ the starting/maximum voxel step and is required for volumes without a grid. EXR 
 Half the error is a stated, not proven, adaptive-stepping allowance; half bounds
 reconstruction/publication. Arbitrarily fast shader variation is not bounded.
 
-`tools/run_osl_volume_checks.py --blender EXE --cases CASES.json --root D:/OUTPUT --report REPORT.json`
+[`tools/run_osl_volume_checks.py --blender EXE --cases CASES.json --root D:/OUTPUT --report REPORT.json`](https://github.com/brokenCushion/cycles/blob/archive/pre-release-2026-11/tools/run_osl_volume_checks.py)
 checks each fixture against a 4x-finer step, CPU exact/GPU calibrated beauty,
 same-build identity, native analytic cost, and atomic capacity/preflight failures.
 `--control-root D:/PREVIOUS` reuses GPU controls only after fixture hashes and the
 beauty validator's executable/source, sampling and raw-pass checks agree.
-Fixture creation uses `tools/create_osl_volume_cases.py` and the small pinned
-OpenVDB asset generator `tools/create_osl_volume_grid.cpp`; no new dependency.
+Fixture creation uses [`tools/create_osl_volume_cases.py`](https://github.com/brokenCushion/cycles/blob/archive/pre-release-2026-11/tools/create_osl_volume_cases.py) and the small pinned
+OpenVDB asset generator [`tools/create_osl_volume_grid.cpp`](https://github.com/brokenCushion/cycles/blob/archive/pre-release-2026-11/tools/create_osl_volume_grid.cpp); no new dependency.
 
 Deep shader data/globals are initialized and use native deterministic grid
 filters, with no lookup RNG. Adaptive capture reuses evaluations and fails at
@@ -166,5 +165,5 @@ production defaults to `cycles:deepVolumeMethod=shader-eval-adaptive`.
 The independent CPU shader oracle is enabled with `CYCLES_DEEP_VOLUME_ORACLE_DIR`,
 `CYCLES_DEEP_VOLUME_ORACLE_STEP` and selected render pixels in
 `CYCLES_DEEP_VOLUME_ORACLE_PIXELS` (for example `;8,4;;10,5;`). It samples actual
-accepted rays without event records/cap. `tools/check_shader_volume_oracle.py`
+accepted rays without event records/cap. [`tools/check_shader_volume_oracle.py`](https://github.com/brokenCushion/cycles/blob/archive/pre-release-2026-11/tools/check_shader_volume_oracle.py)
 independently integrates its CSVs and checks the EXR header bound.

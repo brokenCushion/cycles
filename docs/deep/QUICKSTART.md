@@ -35,7 +35,7 @@ and frame numbers. Diagnostic samples CSV is off by default in both background
 and F12 renders and has no control in the revised panel. Python can enable it with
 `bpy.context.scene.cycles.deep_write_diagnostics = True`.
 The validation helper below does this explicitly.
-The [UI verification report](../../builds/validation/blender-deep-ui/README.md)
+The [UI verification report](https://github.com/brokenCushion/cycles/blob/archive/pre-release-2026-11/builds/validation/blender-deep-ui/README.md)
 records the small F12 cancellation/repeat/animation checks and remaining limits.
 
 The October 17 package linked above uses the first UI revision: enable Deep in
@@ -63,7 +63,7 @@ attempting a full frame. The output directory should be new for each comparison.
 ```powershell
 git clone https://github.com/brokenCushion/cycles.git
 cd cycles
-& "D:/Tools/cycles-deep-blender/blender.exe" --factory-startup --background --disable-autoexec "D:/Scenes/landscape.blend" --python-exit-code 1 --python tools/render_blender_deep_scene.py -- --output "D:/Renders/deep-example" --device OPTIX --samples 64 --percentage 5 --deep --deep-volume --deep-samples 64 --deep-ids --deep-error 1e-3 --deep-max-events 8192 --deep-memory-mb 8192
+& "D:/Tools/cycles-deep-blender/blender.exe" --factory-startup --background --disable-autoexec "D:/Scenes/landscape.blend" --python-exit-code 1 --python tools/deep/render_blender_deep_scene.py -- --output "D:/Renders/deep-example" --device OPTIX --samples 64 --percentage 5 --deep --deep-volume --deep-samples 64 --deep-ids --deep-error 1e-3 --deep-max-events 8192 --deep-memory-mb 8192
 ```
 
 The helper writes `beauty.exr` and `scene.deep.exr` without saving your source

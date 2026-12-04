@@ -13,7 +13,7 @@ Initial Windows qualification used MSVC 19.44 / Visual Studio 2022, SDK
 OpenImageIO 3.1.13.1 and OSL 1.15.3.0. The original CPU SVM/OSL flat renders
 passed. This records provenance, not current deep-output qualification.
 
-[Build instructions](../../BUILDING.md) | [Production evidence](evidence/README.md)
+[Build instructions](../../BUILDING.md) | [Production evidence](https://github.com/brokenCushion/cycles/blob/archive/pre-release-2026-11/docs/deep/evidence/README.md)
 
 Large build products and validation artifacts belong on D:, with small reports
 under `builds/`. The original build
@@ -24,6 +24,6 @@ transcript and milestone-by-milestone setup notes remain in Git history.
 The two old Phase 8c standalone executables were superseded by an install mistake.
 They are not recoverable, but are rebuildable from `0c6821277` with a different
 hash. Their former SHA-256 values remain in the
-[install failure record](../../builds/validation/landscape-cloud/optimization-phase9/production-timing-build-failure.json).
+[install failure record](https://github.com/brokenCushion/cycles/blob/archive/pre-release-2026-11/builds/validation/landscape-cloud/optimization-phase9/production-timing-build-failure.json).
 The user approved moving on without recovery. Reference outputs remain preserved;
 the current accepted executable and toolchain are identified in production evidence.

@@ -2,7 +2,7 @@
 
 Start with the [project overview](../../README.md).
 Both full-resolution landscape production settings are accepted; see
-[render previews, measurements and build identity](evidence/README.md).
+[render previews, measurements and build identity](https://github.com/brokenCushion/cycles/blob/archive/pre-release-2026-11/docs/deep/evidence/README.md).
 
 | Guide | What it covers |
 | --- | --- |
@@ -16,14 +16,14 @@ Both full-resolution landscape production settings are accepted; see
 | [Architecture](ARCHITECTURE.md) | Core ownership and implementation invariants. |
 | [Developer verification](DEVELOPMENT.md) | Inspect published files, run core tests, and prepare full qualification. |
 | [Release and CI](RELEASE.md) | Reproduce the Windows Blender release; what GitHub CI checks. |
-| [Production evidence](evidence/README.md) | Accepted all-samples/64-sample results and checksums. |
+| [Production evidence](https://github.com/brokenCushion/cycles/blob/archive/pre-release-2026-11/docs/deep/evidence/README.md) | Accepted all-samples/64-sample results and checksums. |
 
 ## Provenance and future work
 
 - [Original build baseline](BUILD_BASELINE.md).
-- [Approved historical M8 release record](M8_RELEASE_VALIDATION.md).
-- [Archived development reports](ARCHIVED_REPORTS.md), recoverable from Git history.
-- [Parked OSL AOV side project](../plans/OSL_AOV.md), separate from deep output.
+- [Approved historical M8 release record](https://github.com/brokenCushion/cycles/blob/archive/pre-release-2026-11/docs/deep/M8_RELEASE_VALIDATION.md).
+- [Archived development reports](https://github.com/brokenCushion/cycles/blob/archive/pre-release-2026-11/docs/deep/ARCHIVED_REPORTS.md), recoverable from Git history.
+- [Parked OSL AOV side project](https://github.com/brokenCushion/cycles/blob/archive/pre-release-2026-11/docs/plans/OSL_AOV.md), separate from deep output.
 
 Build products, local scene assets and large validation files are not part of
 this documentation cleanup. Full render outputs remain outside Git.

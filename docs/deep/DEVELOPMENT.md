@@ -50,14 +50,14 @@ channel; `cycles:deepIDManifest` maps hashes back to names. Enable it with
 `--deep-ids` and numeric deep error; strict + IDs is rejected. Both published
 production EXRs include deepID. The
 [usage guide](../../src/deep/README.md#deepid-and-holdouts) describes overlap and
-holdout handling; `tools/compare_deep_ids.py` compares or isolates IDs natively
+holdout handling; `tools/deep/compare_deep_ids.py` compares or isolates IDs natively
 before a reader converts them to FLOAT.
 
 These checks establish file identity and readable structure. Reproducing the
 independent physical oracle also requires the matching scene, grids and captured
 camera samples; an EXR alone cannot reproduce that proof. Accepted numerical
 results, build identity and original scene attribution are in the
-[evidence page](evidence/README.md).
+[evidence page](https://github.com/brokenCushion/cycles/blob/archive/pre-release-2026-11/docs/deep/evidence/README.md).
 
 ## 2. Run core tests from a clone
 
@@ -100,7 +100,7 @@ do not assume the historical installs in the example configuration still exist.
 Full replay needs the matching Blender/Cycles builds, scene and VDB assets,
 fixture definitions, accepted golden EXRs, resource baseline and beauty-build
 registry. Large local assets and golden archives are not included in Git.
-The [asset inventory](../../test-assets/ASSET_INVENTORY.md) records the supplied
+The [asset inventory](https://github.com/brokenCushion/cycles/blob/archive/pre-release-2026-11/test-assets/ASSET_INVENTORY.md) records the supplied
 scenes; [build provenance](BUILD_BASELINE.md) records source pins. The accepted
 production executable/toolchain and output checksums are in the evidence page.
 
@@ -131,8 +131,8 @@ repository, and do not rewrite paths in historical evidence records.
 
 | Folder | Holds | Used by |
 | --- | --- | --- |
-| `D:\CyclesDeepArchive` | Accepted golden deep references (`deep-references/`) and archived M8/landscape validation outputs (`builds/validation/`). | `golden` in [tools/deep_regression_config.json](../../tools/deep_regression_config.json); [tools/archive_deep_samples.py](../../tools/archive_deep_samples.py). Losing it breaks regression replay. |
-| `D:\CyclesDeepScratch` | OptiX 8.0/9.0 SDKs, `regression-tools`, optimization-phase and C API build roots, and published release/evidence packages. Treat it as read-only: use its toolchain, but write new outputs elsewhere. | Build scripts and CMake caches under `D:\temp`; C API records in [builds/validation/c-api](../../builds/validation/c-api). |
+| `D:\CyclesDeepArchive` | Accepted golden deep references (`deep-references/`) and archived M8/landscape validation outputs (`builds/validation/`). | `golden` in [tools/deep_regression_config.json](https://github.com/brokenCushion/cycles/blob/archive/pre-release-2026-11/tools/deep_regression_config.json); [tools/archive_deep_samples.py](https://github.com/brokenCushion/cycles/blob/archive/pre-release-2026-11/tools/archive_deep_samples.py). Losing it breaks regression replay. |
+| `D:\CyclesDeepScratch` | OptiX 8.0/9.0 SDKs, `regression-tools`, optimization-phase and C API build roots, and published release/evidence packages. Treat it as read-only: use its toolchain, but write new outputs elsewhere. | Build scripts and CMake caches under `D:\temp`; C API records in [builds/validation/c-api](https://github.com/brokenCushion/cycles/tree/archive/pre-release-2026-11/builds/validation/c-api). |
 | `D:\temp\<project>` | Temporary per-task builds, renders and logs (for example `cycles_deep_multilayer`, `cycles_deep_release`, `cycles_c_api`). | New work. Contents can be regenerated, but some reports cite files here as evidence. |
 
 None of these exist on a fresh clone; see section 3 for what full replay needs.

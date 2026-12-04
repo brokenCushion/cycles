@@ -33,7 +33,7 @@ define the accepted behavior.
   without either, including through the standalone renderer.
 
 The [validation policy](VALIDATION.md) defines what these choices guarantee;
-the [production evidence](evidence/README.md) records measured cost and accuracy.
+the [production evidence](https://github.com/brokenCushion/cycles/blob/archive/pre-release-2026-11/docs/deep/evidence/README.md) records measured cost and accuracy.
 
 For industry context, Mike Seymour's
 [The art of deep compositing](https://www.fxguide.com/fxfeatured/the-art-of-deep-compositing/)
@@ -118,7 +118,7 @@ ideas to Cycles rather than copying its architecture.
 The regression checks independent oracles, output identity, CPU beauty,
 beauty sources and GPU resource records. Gaffer is optional for review.
 See the [regression guide](../../src/deep/README.md#regression-command),
-[production evidence](evidence/README.md) and [archive index](ARCHIVED_REPORTS.md).
+[production evidence](https://github.com/brokenCushion/cycles/blob/archive/pre-release-2026-11/docs/deep/evidence/README.md) and [archive index](https://github.com/brokenCushion/cycles/blob/archive/pre-release-2026-11/docs/deep/ARCHIVED_REPORTS.md).
 
 ## Core footprint for rebases
 
@@ -146,7 +146,7 @@ in `src/kernel/deep/`; paths are relative to the repository root.
 | `src/session/deep.cpp`<br>`src/session/deep.h`<br>`src/session/output_driver.h`<br>`src/session/session.cpp`<br>`src/session/session.h` | Public settings/preflight, camera/data contract and deep output-driver callback lifecycle. |
 
 Blender-specific properties, synchronization, sample-count pass and output-driver
-plumbing live in `tools/prepare_blender_deep.py`, outside the standalone renderer.
+plumbing live in `tools/deep/prepare_blender_deep.py`, outside the standalone renderer.
 
 The host timing fix also adds guarded clock accounting in
 `src/integrator/render_scheduler.h`, alongside the path-trace integration.

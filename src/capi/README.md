@@ -38,7 +38,7 @@ All imported-symbol checks remain active, including for newer runtimes.
 Phase 9 result: the matched build now passes **14/14 CTests**, including CPU
 render parity and the new runtime-policy test. Export verification retains 98
 public C functions, one private backend getter, and OS-only front imports.
-[Evidence](../../builds/validation/c-api/phase9-runtime-policy.json) records the
+[Evidence](https://github.com/brokenCushion/cycles/blob/archive/pre-release-2026-11/builds/validation/c-api/phase9-runtime-policy.json) records the
 build-time version inputs and hashes. No native Cycles changes were needed.
 Gaffer integration and Phase 10 remain pending: building Gaffer requires SCons,
 which is absent locally and from the approved package. An additional download
@@ -46,14 +46,14 @@ requires user approval under the external-action stop rule. The dependency set
 is pre-release 11.0.0a8 for Gaffer 1.8 development, not a released Gaffer.
 
 **Update 2026-10-14:** SCons 4.10.1 is now installed in an isolated temporary
-venv; [source/version/wheel hash](../../builds/validation/c-api/phase9-build-tools.json)
+venv; [source/version/wheel hash](https://github.com/brokenCushion/cycles/blob/archive/pre-release-2026-11/builds/validation/c-api/phase9-build-tools.json)
 are recorded. Routine official build-tool downloads are now preauthorized under
 the guarded root. The current stop is the **native renderer baseline**: Gaffer's
 bundle contains Cycles 5.1.0, while this API wraps 5.3.0. Recommend rebuilding
 Gaffer's existing C++ backend against the same 5.3 source/settings for exact
 wrapper parity, subject to user review. Cortex 10.7.3.1 prerequisite compilation
 was cancelled at this decision; no Gaffer render has run. The matched API still
-passes 14/14 CTests and export checks. See [baseline evidence](../../builds/validation/c-api/phase9-baseline-decision.json).
+passes 14/14 CTests and export checks. See [baseline evidence](https://github.com/brokenCushion/cycles/blob/archive/pre-release-2026-11/builds/validation/c-api/phase9-baseline-decision.json).
 
 - All new temporary artifacts, including builds, renders, logs, caches and process
   TEMP/TMP directories, must live under `D:/temp/cycles_c_api/`. This location is
@@ -220,7 +220,7 @@ nine one-million-edit rounds and reports median/min/max nanoseconds per call.
 The direct baseline has neither ABI validation nor locking; API measurements
 include both plus the dynamic call. This is a hot, single-thread microbenchmark,
 not a Gaffer workload or an end-to-end performance promise. Results and limitations
-are recorded in [Phase 3 evidence](../../builds/validation/c-api/phase3.json).
+are recorded in [Phase 3 evidence](https://github.com/brokenCushion/cycles/blob/archive/pre-release-2026-11/builds/validation/c-api/phase3.json).
 
 ## Shader graphs and OSL (Phase 4)
 
@@ -273,7 +273,7 @@ Phase 4 verification:
 - Socket benchmark rerun: direct **1.49 ns**, name **31.21 ns**, ID **13.26 ns**
   medians; the same Phase 3 microbenchmark caveats apply.
 
-Small evidence: [Phase 4 results](../../builds/validation/c-api/phase4.json).
+Small evidence: [Phase 4 results](https://github.com/brokenCushion/cycles/blob/archive/pre-release-2026-11/builds/validation/c-api/phase4.json).
 Full logs/build/install: `D:/CyclesDeepScratch/c-api/phase4-20261012`.
 GPU checks are explicit (fail if the requested device is absent), for example:
 
@@ -363,7 +363,7 @@ be separate runtime libraries; a C ABI does not make them self-contained or
 guarantee compatibility between arbitrary dependency versions.
 
 Verified coverage includes Phases 1–5; render parity is still pending. ABI evolution and render
-parity remain acceptance gates in the [plan](../../docs/plans/CYCLES_C_API.md).
+parity remain acceptance gates in the [plan](https://github.com/brokenCushion/cycles/blob/archive/pre-release-2026-11/docs/plans/CYCLES_C_API.md).
 
 ## Continuing Phases 5–10 (2026-10-13)
 
@@ -396,8 +396,8 @@ Exact 86 C exports, 184 source-inventoried node types and reflection parity pass
 158 native compile commands match API-off; 548 installed paths are inside the new
 prefix. Native sources and all checked Phase 1–4/production binaries are unchanged.
 No internal Cycles change or external publishing action occurred. See
-[stopped results](../../builds/validation/c-api/phase5.json) and the
-[plan](../../docs/plans/CYCLES_C_API.md) for the failure and unrun checks.
+[stopped results](https://github.com/brokenCushion/cycles/blob/archive/pre-release-2026-11/builds/validation/c-api/phase5.json) and the
+[plan](https://github.com/brokenCushion/cycles/blob/archive/pre-release-2026-11/docs/plans/CYCLES_C_API.md) for the failure and unrun checks.
 
 ## Phase 5 resumed results (2026-10-13)
 
@@ -486,7 +486,7 @@ render/device/export checks and results will be recorded below.
   large artifacts are under `D:/CyclesDeepScratch/c-api/phase6-20261013`; D: remains
   above 1.3 TB free. Windows only; no sanitizer/cross-platform qualification or
   full production regression is claimed. ABI remains experimental until Phase 7.
-- Evidence: [Phase 6](../../builds/validation/c-api/phase6.json).
+- Evidence: [Phase 6](https://github.com/brokenCushion/cycles/blob/archive/pre-release-2026-11/builds/validation/c-api/phase6.json).
 
 
 ## Phase 7 preflight results (2026-10-13) — STOPPED for design review
@@ -522,8 +522,8 @@ stop rule. No runtime guard, split or criterion change has been made. Phase 6
 DLL hashes remain unchanged. Phases **8–10 have not started**; no push, fork,
 issue, release or other external publication occurred. D: remains above 1.3 TB.
 
-Evidence: [Phase 7 loader preflight](../../builds/validation/c-api/phase7.json).
-Reproduction: `src/capi/test/dependency_preload.py`; full imports, exports and
+Evidence: [Phase 7 loader preflight](https://github.com/brokenCushion/cycles/blob/archive/pre-release-2026-11/builds/validation/c-api/phase7.json).
+Reproduction: `tools/deep/c_api/test/dependency_preload.py`; full imports, exports and
 host logs: `D:/CyclesDeepScratch/c-api/phase7-20261013`.
 
 
@@ -597,7 +597,7 @@ The existing process-lifetime library retention rule still applies.
   are documented above. No native/kernel change or external publication. D:
   remains above 1.3 TB free. Large artifacts: phase7-20261013 and
   phase7-debug-20261013 beneath D:/CyclesDeepScratch/c-api.
-- Evidence: [Phase 7](../../builds/validation/c-api/phase7.json).
+- Evidence: [Phase 7](https://github.com/brokenCushion/cycles/blob/archive/pre-release-2026-11/builds/validation/c-api/phase7.json).
 
 
 ## Phase 8 draft results (2026-10-13) - STOPPED, NOT ACCEPTED
@@ -637,7 +637,7 @@ Phases 9 and 10 have not started. Nothing was published. No build/test process
 remains running; D: free space was 1,390,720,962,560 bytes at the stop.
 Large artifacts: D:/CyclesDeepScratch/c-api/phase8-20261013 and
 D:/CyclesDeepScratch/c-api/phase8-core-20261013.
-Evidence: [Phase 8 stopped result](../../builds/validation/c-api/phase8.json).
+Evidence: [Phase 8 stopped result](https://github.com/brokenCushion/cycles/blob/archive/pre-release-2026-11/builds/validation/c-api/phase8.json).
 
 
 ## Phase 8 continuation approved (2026-10-13)
@@ -674,7 +674,7 @@ Phase 8 remains unqualified; Phases 9-10 have not started. Await user direction
 on the preservation incident before continuing. Future drivers must validate
 their actual root, configure build/install paths and toolchain TEMP/TMP against
 D:/temp/cycles_c_api before any command, instead of relying on text replacement.
-Evidence: [path incident](../../builds/validation/c-api/phase8-path-incident.json).
+Evidence: [path incident](https://github.com/brokenCushion/cycles/blob/archive/pre-release-2026-11/builds/validation/c-api/phase8-path-incident.json).
 
 
 ## Fresh Phase 8 qualification approved (2026-10-13)
@@ -716,17 +716,17 @@ logging (serialization self-check passes); provide the installed DLL directory
 in subprocess PATH, then rerun the unchanged tests after initial dependency-load
 failures. Timing/benchmark durations are provisional and were not used to accept
 a performance claim. No build, test or render remains running for this work.
-Evidence: [fresh Phase 8 results](../../builds/validation/c-api/phase8.json).
+Evidence: [fresh Phase 8 results](https://github.com/brokenCushion/cycles/blob/archive/pre-release-2026-11/builds/validation/c-api/phase8.json).
 
 ## Phase 8 final results (2026-10-13) — PASSED
 
-The unchanged `tools/compare_deep_identity.py` confirmed that the original
+The unchanged `tools/deep/compare_deep_identity.py` confirmed that the original
 strict opaque pair had identical headers (no differing attributes, including
 run-specific attributes) and ZIPS compression with 20 scanline chunks, but a
 real payload mismatch: 2,751 versus 3,001 deep samples; A differed at 890/940
 pixels and Z/ZBack at 304/940. IDs were absent by design in this strict case.
 Full per-pixel counts/values and chunk layouts are preserved in
-`builds/validation/c-api/phase8-opaque-before.json`.
+[`builds/validation/c-api/phase8-opaque-before.json`](https://github.com/brokenCushion/cycles/blob/archive/pre-release-2026-11/builds/validation/c-api/phase8-opaque-before.json).
 
 Cause: the native XML reader forces **static BVH**, while the API test fixture
 used the default **dynamic BVH**. Camera, integrator, sampling lookup tables and
@@ -746,7 +746,7 @@ Final deep build: **22/22 CTests**, including nine native tests; core remains
 OS-only front imports. Native compile-command proofs remain unchanged. Fresh
 builds only qualify; the overwritten scratch directory remains superseded.
 No performance acceptance relies on these concurrent-machine test timings.
-Small before/after reports and `builds/validation/c-api/phase8.json` retain the
+Small before/after reports and [`builds/validation/c-api/phase8.json`](https://github.com/brokenCushion/cycles/blob/archive/pre-release-2026-11/builds/validation/c-api/phase8.json) retain the
 results; large outputs stay under the guarded temporary root. Proceed to Phase 9.
 ## Phase 9 preflight (2026-10-13) — STOPPED FOR BUILD-SCOPE DECISION
 
@@ -761,7 +761,7 @@ override; the dependencies Windows CI only builds GafferResources and does not
 publish. Gaffer consumes a prebuilt Cortex 10.7.3.1 platform25 archive, while
 Cortex's Windows workflow consumes prebuilt dependencies 11.0.0a8. These source
 and workflow findings, versions and commands are recorded in
-`builds/validation/c-api/phase9-preflight.json`.
+[`builds/validation/c-api/phase9-preflight.json`](https://github.com/brokenCushion/cycles/blob/archive/pre-release-2026-11/builds/validation/c-api/phase9-preflight.json).
 
 Decision required: authorize the additional Windows dependency-build port, or
 allow the official prebuilt dependency bundle while compiling Cortex/Gaffer and
@@ -813,7 +813,7 @@ Gaffer compilation/alternative backend, in-Gaffer Phase 7 checks, old/new scene
 parity and two-library swaps are still pending. SCons is also not installed in
 the checked Python environments. Phase 10 remains pending at this stop condition.
 Phase 8 remains accepted. No publication, push or new render occurred; no jobs
-remain running for this work. See `builds/validation/c-api/phase9.json` for the
+remain running for this work. See [`builds/validation/c-api/phase9.json`](https://github.com/brokenCushion/cycles/blob/archive/pre-release-2026-11/builds/validation/c-api/phase9.json) for the
 small evidence, exact tests and DLL hashes. Earlier preflight stop is superseded.
 
 ## Phase 9 final results (2026-10-14) — PASS
@@ -833,13 +833,13 @@ The new host adapter fixes omitted vertex normals and explicitly resumes after
 paused reset. Harness capture/precision/device-ID fixes did not relax criteria.
 All 54 native GPU reference renders were small fixtures; no extra controls were
 needed. Timings are provisional, with no Phase 9 performance acceptance claim.
-See [final evidence](../../builds/validation/c-api/phase9-final.json). Older stop
+See [final evidence](https://github.com/brokenCushion/cycles/blob/archive/pre-release-2026-11/builds/validation/c-api/phase9-final.json). Older stop
 reports above are historical and superseded. The prototype subset and unqualified
 host features are explicit in the guide; this is not a production Gaffer backend.
 
 ## Phase 10 results (2026-10-14) — LOCAL DRAFT COMPLETE
 
-The [local proposal](../../docs/plans/CYCLES_C_API_PROPOSAL.md) links the working
+The [local proposal](https://github.com/brokenCushion/cycles/blob/archive/pre-release-2026-11/docs/plans/CYCLES_C_API_PROPOSAL.md) links the working
 prototype, exact native adaptation and measured results. It records open platform,
 dependency-deployment, ABI ownership and host-coverage questions. Links checked;
 no further renderer work or tests were needed for this documentation phase.

@@ -28,7 +28,9 @@
 
 #include <algorithm>
 #include <cmath>
-#include <cstdlib>
+#ifdef WITH_CYCLES_DEEP_VALIDATION
+#  include <cstdlib>
+#endif
 #include <limits>
 #include <map>
 #include <set>
@@ -716,6 +718,12 @@ void validate_deep_scene(Scene *scene, SessionParams &params)
     }
   }
   require_deep(params.deep.memory_bytes > 0, "working memory budget must be positive");
+  require_deep(params.deep.spill_compression_level >= 0,
+               "spill compression level must be nonnegative");
+  require_deep(params.deep.ingest_threads >= -1 && params.deep.ingest_threads <= 256,
+               "ingest threads must be -1 (automatic), 0 (synchronous), or 1..256");
+  require_deep(params.deep.ingest_chunk_bytes <= size_t(64) * 1024 * 1024,
+               "ingest chunk must be 0 (automatic) or 1..67108864 bytes");
   if (volume) {
     require_deep((params.device.type == DEVICE_CPU || params.device.type == DEVICE_CUDA ||
                   params.device.type == DEVICE_OPTIX),
@@ -1083,9 +1091,13 @@ void validate_deep_scene(Scene *scene, SessionParams &params)
   scene->dscene.data.film.pad1 = std::max(1, std::min(volume_objects, int(DEEP_MAX_MEDIA)));
   /* Deep-only padding: constant offsets and beauty kernel layouts stay fixed. */
   scene->dscene.data.pad2 = __float_as_int(params.deep.error / 2);
+#ifdef WITH_CYCLES_DEEP_VALIDATION
   const char *fixed = std::getenv("CYCLES_DEEP_VOLUME_FIXED_STEP");
   params.deep.volume_shader_fixed_step = fixed && string(fixed) == "1";
   scene->dscene.data.pad3 = params.deep.volume_shader_fixed_step ? 1 : 0;
+#else
+  scene->dscene.data.pad3 = 0;
+#endif
   /* Store deep-only selection and step in existing shader slots, preserving
    * KernelShader size/beauty constant offsets. Shared materials take the finest
    * step of their objects. Metadata states the actual material-step range. */

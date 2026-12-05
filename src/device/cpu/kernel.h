@@ -37,8 +37,10 @@ class CPUKernels {
       const ThreadKernelGlobalsCPU *, const IntegratorStateCPU *, KernelDeepEvent *, int, bool,
       KernelDeepDensity *, double, unsigned int *, unsigned int *, const KernelDeepTrace *)>
       deep_surface;
+#  ifdef WITH_CYCLES_DEEP_VALIDATION
   CPUKernelFunction<bool (*)(const ThreadKernelGlobalsCPU *, const IntegratorStateCPU *,
       int, double, double, int, double *)> deep_volume_oracle;
+#  endif
 #endif
   IntegratorShadeFunction integrator_megakernel;
 

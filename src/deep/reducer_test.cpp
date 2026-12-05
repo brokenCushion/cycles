@@ -78,19 +78,7 @@ void check_impl(const bool condition, const int line)
 }  // namespace
 #define check(condition) check_impl((condition), __LINE__)
 
-static void set_env(const char *name, const char *value)
-{
-#ifdef _WIN32
-  _putenv_s(name, value ? value : "");
-#else
-  if (value) {
-    setenv(name, value, 1);
-  }
-  else {
-    unsetenv(name);
-  }
-#endif
-}
+
 
 namespace {
 struct Sample {
@@ -191,7 +179,6 @@ static std::unique_ptr<Capture> make_capture(const Fixture &f,
                                              const bool adaptive = false,
                                              const size_t budget = 256u * 1024 * 1024)
 {
-  set_env("CYCLES_DEEP_VOLUME_REDUCE", reduce ? "1" : "0");
   auto c = std::make_unique<Capture>(f.width,
                                      f.height,
                                      f.samples,
@@ -207,8 +194,10 @@ static std::unique_ptr<Capture> make_capture(const Fixture &f,
                                      f.ids,
                                      spill_root().string(),
                                      0,
-                                     retain);
-  set_env("CYCLES_DEEP_VOLUME_REDUCE", nullptr);
+                                     retain,
+                                     0,
+                                     1,
+                                     ccl::deep::CaptureReducerOverrides{reduce, true, {}});
   if (f.ids) {
     c->set_object_manifest({{11u, "a"}, {22u, "b"}});
   }
@@ -446,6 +435,7 @@ int run_reducer_tests()
         }
       }
     }
+#ifdef WITH_CYCLES_DEEP_VALIDATION
     /* 1b. A same-capture validation companion (compact output baseline)
      * exports the reduced frame twice; both passes are identical. */
     {
@@ -463,6 +453,7 @@ int run_reducer_tests()
       ++identity_cases;
       std::cout << "validation companion: two reduced export passes identical" << std::endl;
     }
+#endif
     /* 2. Eviction to the node stream, reload, compaction at pass ends and a
      * cancelled compaction keep bytes identical. */
     for (const int samples : {17, 40}) {
@@ -643,9 +634,7 @@ int run_reducer_tests()
                                    (error == 0 ? 1024 : 96) * 1024;
             ReducerTestAccess::rebuild(*online, small, ReducerTestAccess::step(*online));
             ReducerTestAccess::compaction_threshold(*online, 0);
-            set_env("CYCLES_DEEP_INGEST_CHUNK", tiny ? "1" : nullptr);
-            online->set_ingest_threads(int(threads));
-            set_env("CYCLES_DEEP_INGEST_CHUNK", nullptr);
+            online->set_ingest_threads(int(threads), tiny ? 1 : 0);
             check(online->ingest_threads() == int(threads));
             feed(*online, f, Order::Passes, 11 + threads, false, [&] { online->end_pass(); });
             check(!online->failed());
@@ -693,9 +682,7 @@ int run_reducer_tests()
       const Fixture f = make_fixture(4, 66, 32, 1e-4f, false, 1301);
       {
         auto c = make_capture(f, true, false);
-        set_env("CYCLES_DEEP_INGEST_CHUNK", "1");
-        c->set_ingest_threads(6);
-        set_env("CYCLES_DEEP_INGEST_CHUNK", nullptr);
+        c->set_ingest_threads(6, 1);
         for (int s = 0; s < 20; ++s) {
           for (int y = 0; y < f.height; ++y) {
             for (int x = 0; x < f.width; ++x) {

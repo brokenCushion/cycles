@@ -159,7 +159,8 @@ OpenVDB asset generator [`tools/create_osl_volume_grid.cpp`](https://github.com/
 Deep shader data/globals are initialized and use native deterministic grid
 filters, with no lookup RNG. Adaptive capture reuses evaluations and fails at
 24 refinement levels, 65535 point evaluations or the unchanged event cap.
-Features narrower than the finest evaluated step can be missed. Diagnostic
+Features narrower than the finest evaluated step can be missed. On builds
+configured with `WITH_CYCLES_DEEP_VALIDATION=ON`,
 `CYCLES_DEEP_VOLUME_FIXED_STEP=1` selects fixed midpoint capture for comparison;
 production defaults to `cycles:deepVolumeMethod=shader-eval-adaptive`.
 The independent CPU shader oracle is enabled with `CYCLES_DEEP_VOLUME_ORACLE_DIR`,

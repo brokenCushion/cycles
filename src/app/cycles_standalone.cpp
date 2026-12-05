@@ -32,6 +32,7 @@
 #include "app/oiio_output_driver.h"
 #ifdef WITH_CYCLES_DEEP
 #  include "app/deep_output.h"
+#  include <charconv>
 #  include <filesystem>
 #  include <stdexcept>
 #endif
@@ -59,6 +60,10 @@ struct Options {
   string deep_records_filepath;
   int deep_memory_mb = 64;
   string deep_spill_dir;
+  string deep_spill_max_mb = "0";
+  string deep_spill_compression = "1";
+  string deep_ingest_threads = "-1";
+  string deep_ingest_chunk_bytes = "0";
   string deep_error = "0.001";
   string deep_z_tolerance = "0.0001";
   bool deep_z_tolerance_set = false;
@@ -150,6 +155,23 @@ static void scene_init()
   options.scene->camera->compute_auto_viewplane();
 }
 
+#ifdef WITH_CYCLES_DEEP
+static int64_t deep_tuning_integer(const string &text,
+                                   const char *option,
+                                   const int64_t minimum,
+                                   const int64_t maximum)
+{
+  int64_t value = 0;
+  const char *end = text.data() + text.size();
+  const auto parsed = std::from_chars(text.data(), end, value);
+  if (parsed.ec != std::errc{} || parsed.ptr != end || value < minimum || value > maximum) {
+    throw std::invalid_argument(string(option) + " requires an integer from " +
+                                std::to_string(minimum) + " to " + std::to_string(maximum));
+  }
+  return value;
+}
+#endif
+
 static void session_init()
 {
   options.output_pass = "combined";
@@ -226,6 +248,16 @@ static void session_init()
     deep.max_events = options.deep_max_events;
     deep.memory_bytes = size_t(options.deep_memory_mb) * 1024 * 1024;
     deep.spill_dir = options.deep_spill_dir;
+    constexpr uint64_t mib = 1024 * 1024;
+    deep.spill_limit_bytes = uint64_t(
+        deep_tuning_integer(options.deep_spill_max_mb, "--deep-spill-max-mb", 0, UINT64_MAX / mib)) *
+                             mib;
+    deep.spill_compression_level = int(
+        deep_tuning_integer(options.deep_spill_compression, "--deep-spill-compression", 0, 22));
+    deep.ingest_threads = int(
+        deep_tuning_integer(options.deep_ingest_threads, "--deep-ingest-threads", -1, 256));
+    deep.ingest_chunk_bytes = size_t(
+        deep_tuning_integer(options.deep_ingest_chunk_bytes, "--deep-ingest-chunk-bytes", 0, 64 * mib));
   }
 #endif
 
@@ -529,9 +561,20 @@ static void options_parse(const int argc, const char **argv)
       .help("Deep working memory budget in MiB (default 64; raw capture spills to temp disk)")
       .action([&](auto argv) { parse_int(argv, &options.deep_memory_mb); });
   ap.arg("--deep-spill-dir %s:DIR")
-      .help("Directory for temporary deep capture spill files (default CYCLES_DEEP_SPILL_DIR, "
-            "then the system temp directory)")
+      .help("Directory for temporary deep capture spill files (default system temporary directory)")
       .action([&](auto argv) { parse_string(argv, &options.deep_spill_dir); });
+  ap.arg("--deep-spill-max-mb %s:MIB")
+      .help("Maximum disk space in MiB for live deep spill files (default 0: no quota)")
+      .action([&](auto argv) { parse_string(argv, &options.deep_spill_max_mb); });
+  ap.arg("--deep-spill-compression %s:LEVEL")
+      .help("Deep spill zstd compression level (default 1; 0 stores raw records)")
+      .action([&](auto argv) { parse_string(argv, &options.deep_spill_compression); });
+  ap.arg("--deep-ingest-threads %s:THREADS")
+      .help("Host workers for GPU deep ingest (-1: automatic, 0: synchronous, 1..256, capped at 64)")
+      .action([&](auto argv) { parse_string(argv, &options.deep_ingest_threads); });
+  ap.arg("--deep-ingest-chunk-bytes %s:BYTES")
+      .help("Byte size of a GPU deep ingest chunk (0: automatic; maximum 67108864)")
+      .action([&](auto argv) { parse_string(argv, &options.deep_ingest_chunk_bytes); });
   ap.arg("--deep-ids").help("Write per-sample UINT object IDs and name manifest")
       .action([&](auto) { options.deep_ids = true; });
   ap.arg("--deep-samples %d:SAMPLES")

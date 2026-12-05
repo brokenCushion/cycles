@@ -40,8 +40,8 @@ Blender preferences.
 7. VDB volume layers (more than 8 samples) merge during render and need little
    temporary disk: junkshop Volume at 25% needs no spill; at 100% and 32 spp it peaks
    near 21 GB and runs at Deep Working Memory 16384. For full-size renders set
-   **Output > Output > Deep > Spill Directory** to a drive with room (blank uses
-   `CYCLES_DEEP_SPILL_DIR`, then %TEMP%). Procedural volumes and surfaces still spill
+   **Output > Output > Deep > Spill Directory** to a drive with room. A blank
+   setting uses the system temporary folder. Procedural volumes and surfaces spill
    raw data. Turning on per-sample diagnostics keeps the old raw spill too.
 8. For smaller files set **Output > Output > Deep > Deep Size** to Compact. It keeps the
    same transmittance error: same-object surface groups become point samples (layers

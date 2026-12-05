@@ -46,6 +46,23 @@ def without_deep_blocks(source):
     return b''.join(output)
 
 
+def session_beauty_source(source):
+    """Preserve archived Session fingerprints across the deep guard rename."""
+    active, archived = DEEP_GUARDS
+    hook = (b"\n  if (params.deep.enabled && scene->params.shadingsystem == SHADINGSYSTEM_OSL) {\n"
+            b"    validate_deep_osl(scene.get());\n  }\n#endif\n")
+    for guard in DEEP_GUARDS:
+        source = source.replace(b"#ifdef " + guard + hook, b"")
+    # These retained Session blocks include native fallback code. Normalize
+    # only their opening guards, keeping their complete contents in the hash.
+    for anchor in (
+        b"\n    try {\n      run_main_render_loop();\n      path_trace_->write_deep_output();",
+        b"\n  if (params.deep.enabled) {\n    validate_deep_scene(scene.get(), params);",
+    ):
+        source = source.replace(b"#ifdef " + active + anchor, b"#ifdef " + archived + anchor)
+    return source
+
+
 def beauty_identity(commit):
     files = {}
     for line in git('ls-tree', '-r', commit, '--', 'src').decode().splitlines():
@@ -71,11 +88,7 @@ def beauty_identity(commit):
                     'src/kernel/device/cpu/kernel_arch_impl.h'):
             files[path] = hashlib.sha256(without_deep_blocks(git('show', commit + ':' + path))).hexdigest()
         elif path == 'src/session/session.cpp':
-            source = git('show', commit + ':' + path)
-            # Only this exact host validation hook is excluded. Existing Session
-            # code and any change to its beauty/sampling body retain their hash.
-            for guard in DEEP_GUARDS:
-                source = source.replace(b"#ifdef " + guard + b"\n  if (params.deep.enabled && scene->params.shadingsystem == SHADINGSYSTEM_OSL) {\n    validate_deep_osl(scene.get());\n  }\n#endif\n", b'')
+            source = session_beauty_source(git('show', commit + ':' + path))
             files[path] = hashlib.sha1(b'blob '+str(len(source)).encode()+b'\0'+source).hexdigest()
         elif path in ('src/scene/osl.cpp', 'src/scene/osl.h', 'src/scene/shader.h',
                       'src/kernel/osl/services.cpp', 'src/kernel/osl/closures.cpp',

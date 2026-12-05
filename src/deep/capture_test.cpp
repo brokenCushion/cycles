@@ -89,6 +89,7 @@ int main()
              .unsupported.empty());
   static_assert(sizeof(ccl::deep::SurfaceEvent) == 24);
   static_assert(sizeof(ccl::deep::IntervalSample) == 32);
+#ifdef WITH_CYCLES_DEEP_VALIDATION
   {
     Capture replay(1, 3, 1, 4 * 1024 * 1024, 1, true);
     replay.retain_for_validation = true;
@@ -106,6 +107,7 @@ int main()
       }
     }
   }
+#endif
   for (const bool spill : {false, true}) {
     for (const int facing : {-1, 0, 1}) {
       Capture capture(1, 1, 1, 4 * 1024 * 1024, 1, spill);
@@ -799,11 +801,6 @@ int main()
       }
       {
         /* A quota below the reserve fails between passes with both numbers. */
-#ifdef _WIN32
-        _putenv_s("CYCLES_DEEP_SPILL_MAX_MB", "200");
-#else
-        setenv("CYCLES_DEEP_SPILL_MAX_MB", "200", 1);
-#endif
         Capture quota(4,
                       4,
                       4,
@@ -817,12 +814,10 @@ int main()
                       0,
                       0,
                       false,
-                      root.string());
-#ifdef _WIN32
-        _putenv_s("CYCLES_DEEP_SPILL_MAX_MB", "");
-#else
-        unsetenv("CYCLES_DEEP_SPILL_MAX_MB");
-#endif
+                      root.string(),
+                      0,
+                      true,
+                      uint64_t(200) * 1024 * 1024);
         quota.record(0, 0, 0, 1);
         check(quota.check_spill_space().empty());
         check(quota.failed());

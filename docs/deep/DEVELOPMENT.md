@@ -97,6 +97,12 @@ qualification harness with D:-drive storage and machine-local paths, not a
 zero-setup test for a fresh clone. Supply your own qualified-build configuration;
 do not assume the historical installs in the example configuration still exist.
 
+The ordinary replay and accepted-sample CSVs use the default build. For
+validation-only diagnostics such as capture-only rendering, fixed-step
+volume references, or the CPU shader oracle, configure a separate build
+with `WITH_CYCLES_DEEP_VALIDATION=ON`. When using
+`tools/deep/build_release.py configure`, pass `--validation-hooks`.
+
 Full replay needs the matching Blender/Cycles builds, scene and VDB assets,
 fixture definitions, accepted golden EXRs, resource baseline and beauty-build
 registry. Large local assets and golden archives are not included in Git.

@@ -41,6 +41,8 @@ p.add_argument('--cuda-host', help='MSVC cl.exe used by NVCC')
 p.add_argument('--optix', help='OptiX SDK root (8.0)')
 p.add_argument('--cuda-arch', default='sm_86')
 p.add_argument('--jobs', type=int, default=os.cpu_count())
+p.add_argument('--validation-hooks', action='store_true',
+               help='Enable deep validation-only switches in the Blender build')
 p.add_argument('--smoke-devices', default='CPU,OPTIX', help='comma list, run one after another')
 p.add_argument('--name', default=f'cycles-deep-blender-5.3-alpha-windows-x64-{date.today():%Y%m%d}')
 args = p.parse_args()
@@ -103,7 +105,8 @@ if 'configure' in steps:
     run([args.cmake, '-S', src, '-B', build, '-G', 'Ninja', '-C', REPO / 'tools/deep/support/blender_deep_build.cmake',
          '-DCMAKE_BUILD_TYPE=Release', f'-DCMAKE_C_COMPILER={args.clang_cl}', f'-DCMAKE_CXX_COMPILER={args.clang_cl}',
          '-DCMAKE_C_FLAGS=-m64', '-DCMAKE_CXX_FLAGS=-m64', f'-DCMAKE_MAKE_PROGRAM={args.ninja}',
-         f'-DLIBDIR={args.libdir}', f'-DCMAKE_INSTALL_PREFIX={install}', '-DWITH_CYCLES_DEEP=ON', *gpu],
+         f'-DLIBDIR={args.libdir}', f'-DCMAKE_INSTALL_PREFIX={install}', '-DWITH_CYCLES_DEEP=ON',
+         f'-DWITH_CYCLES_DEEP_VALIDATION={"ON" if args.validation_hooks else "OFF"}', *gpu],
         'configure.log', env=environment())
 
 if 'build' in steps:

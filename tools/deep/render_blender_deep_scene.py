@@ -7,6 +7,7 @@ The .blend is never saved. Geometry, materials, camera and DOF are preserved.
 Compositing is disabled so the saved EXR is the renderer result being compared.
 """
 import argparse
+import _cycles
 import bpy
 import hashlib
 import json
@@ -28,6 +29,11 @@ parser.add_argument('--deep-volume-step', type=float, default=0)
 parser.add_argument('--device', choices=('CPU', 'CUDA', 'OPTIX'), default='CPU')
 parser.add_argument('--deep-max-events', type=int, default=16)
 parser.add_argument('--deep-memory-mb', type=int, default=512)
+parser.add_argument('--deep-spill-dir', type=Path)
+parser.add_argument('--deep-spill-max-mb', type=int)
+parser.add_argument('--deep-spill-compression', type=int)
+parser.add_argument('--deep-ingest-threads', type=int)
+parser.add_argument('--deep-ingest-chunk-bytes', type=int)
 parser.add_argument('--deep-ids', action='store_true')
 parser.add_argument('--deep-error', default='0.001')
 parser.add_argument('--deep-z-tolerance', type=float, default=1e-4)
@@ -54,6 +60,11 @@ if args.deep_error != 'strict' and not (1e-6 < error <= 1e-2):
     raise ValueError('Deep error must be strict or (1e-6,0.01]')
 if args.diagnostic_sample_count and not args.save_render_passes:
     raise ValueError('Sample-count diagnostics require saved native render passes')
+# Older deep builds predate the capability flag and enabled these hooks by default.
+validation_hooks = getattr(_cycles, 'with_deep_validation', None)
+fixed_volume_step = os.environ.get('CYCLES_DEEP_VOLUME_FIXED_STEP') == '1'
+if (args.capture_only or fixed_volume_step) and validation_hooks is False:
+    parser.error('This diagnostic requires a Blender build with WITH_CYCLES_DEEP_VALIDATION=ON')
 if args.capture_only:
     if not (args.deep and args.deep_volume and args.save_render_passes):
         raise ValueError('Capture-only requires deep volume and saved native render passes')
@@ -66,6 +77,13 @@ if not 1 <= args.threads <= 1024:
     raise ValueError('Invalid CPU thread count')
 if not 1 <= args.deep_max_events <= (8192 if args.deep_volume else 64) or not 1 <= args.deep_memory_mb <= 2147483647:
     raise ValueError('Invalid deep event capacity or working memory')
+for setting, value, minimum, maximum in (
+        ('--deep-spill-max-mb', args.deep_spill_max_mb, 0, 2147483647),
+        ('--deep-spill-compression', args.deep_spill_compression, 0, 22),
+        ('--deep-ingest-threads', args.deep_ingest_threads, -1, 256),
+        ('--deep-ingest-chunk-bytes', args.deep_ingest_chunk_bytes, 0, 67108864)):
+    if value is not None and not minimum <= value <= maximum:
+        raise ValueError(f'{setting} requires {minimum}..{maximum}')
 directory = args.output.resolve()
 directory.mkdir(parents=True, exist_ok=True)
 if args.capture_only and (directory / 'scene.deep.exr').exists():
@@ -146,6 +164,14 @@ if args.deep:
             scene.render.filepath = beauty_path
     scene.cycles.deep_max_events = args.deep_max_events
     scene.cycles.deep_memory_mb = args.deep_memory_mb
+    for prop, value in (
+            ('deep_spill_path', str(args.deep_spill_dir.resolve()) if args.deep_spill_dir else None),
+            ('deep_spill_max_mb', args.deep_spill_max_mb),
+            ('deep_spill_compression', args.deep_spill_compression),
+            ('deep_ingest_threads', args.deep_ingest_threads),
+            ('deep_ingest_chunk_bytes', args.deep_ingest_chunk_bytes)):
+        if value is not None:
+            setattr(scene.cycles, prop, value)
 elif hasattr(scene.cycles, 'use_deep_output'):
     scene.cycles.use_deep_output = False
 report = {
@@ -183,7 +209,8 @@ report = {
     'deep_volume': args.deep and args.deep_volume,
     'deep_volume_shader_eval': args.deep and args.deep_volume_shader_eval,
     'deep_volume_step': args.deep_volume_step if args.deep else 0,
-    'deep_volume_fixed_step': os.environ.get('CYCLES_DEEP_VOLUME_FIXED_STEP') == '1',
+    'deep_volume_fixed_step': fixed_volume_step,
+    'deep_validation_hooks': validation_hooks,
     'deep_error': error if args.deep else None,
     'deep_z_tolerance': args.deep_z_tolerance if args.deep and error else 0,
     'deep_samples': args.deep_samples if args.deep else None,

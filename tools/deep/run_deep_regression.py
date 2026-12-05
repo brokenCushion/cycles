@@ -89,7 +89,13 @@ def main():
     env=dict(os.environ,TEMP=str(root/'temp'),TMP=str(root/'temp'),
              BLENDER_USER_RESOURCES=str(output_root/'regression-cache'))
     (root/'temp').mkdir(exist_ok=bool(previous))
-    for key in ('OCIO','CYCLES_KERNEL_PATH','CYCLES_DEEP_Z_BASELINE','CYCLES_DEEP_VALIDATE_CAPTURE_ONLY','CYCLES_DEEP_HOST_ONLY_BEAUTY_PROOF'):
+    # Keep the reference replay independent of inherited validation overrides.
+    for key in ('OCIO', 'CYCLES_KERNEL_PATH', 'CYCLES_DEEP_HOST_ONLY_BEAUTY_PROOF',
+                'CYCLES_DEEP_HISTOGRAM', 'CYCLES_DEEP_Z_BASELINE', 'CYCLES_DEEP_VALIDATE_CAPTURE_ONLY',
+                'CYCLES_DEEP_VALIDATE_PLANE_LAYOUT', 'CYCLES_DEEP_VOLUME_FIXED_STEP',
+                'CYCLES_DEEP_VOLUME_ORACLE_DIR', 'CYCLES_DEEP_VOLUME_ORACLE_PIXELS',
+                'CYCLES_DEEP_VOLUME_ORACLE_STEP', 'CYCLES_DEEP_VOLUME_REDUCE',
+                'CYCLES_DEEP_SURFACE_REDUCE', 'CYCLES_DEEP_SURFACE_CAPACITY'):
         env.pop(key,None)
     started=time.monotonic();result=dict(passed=False,run_id=run_id,root=str(root),keep=args.keep,
                                        toolchain_audit=args.toolchain_audit,stages=[],cases={},identity={})

@@ -22,7 +22,9 @@ CPUKernels::CPUKernels()
 #ifdef WITH_CYCLES_DEEP
       REGISTER_KERNEL(integrator_intersect_closest),
       REGISTER_KERNEL(deep_surface),
+#  ifdef WITH_CYCLES_DEEP_VALIDATION
       REGISTER_KERNEL(deep_volume_oracle),
+#  endif
 #endif
       REGISTER_KERNEL(integrator_megakernel),
       /* Shader evaluation. */

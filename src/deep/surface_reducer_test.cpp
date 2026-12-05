@@ -40,19 +40,7 @@ void check_impl(const bool condition, const int line)
 }
 #define check(condition) check_impl((condition), __LINE__)
 
-void set_env(const char *name, const char *value)
-{
-#ifdef _WIN32
-  _putenv_s(name, value ? value : "");
-#else
-  if (value) {
-    setenv(name, value, 1);
-  }
-  else {
-    unsetenv(name);
-  }
-#endif
-}
+
 
 std::filesystem::path spill_root()
 {
@@ -331,16 +319,14 @@ Frame make_frame(
   return f;
 }
 
-/* The raw reference path uses CYCLES_DEEP_SURFACE_REDUCE=0. */
+/* The raw reference path bypasses online surface reduction. */
 std::unique_ptr<Capture> make_capture(const Frame &f,
                                       const float error,
                                       const bool retain,
                                       const bool adaptive = false,
-                                      const bool raw = false)
+                                      const bool raw = false,
+                                      const char *surface_capacity = "")
 {
-  if (raw) {
-    set_env("CYCLES_DEEP_SURFACE_REDUCE", "0");
-  }
   auto c = std::make_unique<Capture>(f.width,
                                      f.height,
                                      f.samples,
@@ -356,10 +342,11 @@ std::unique_ptr<Capture> make_capture(const Frame &f,
                                      f.ids,
                                      spill_root().string(),
                                      0,
-                                     retain);
-  if (raw) {
-    set_env("CYCLES_DEEP_SURFACE_REDUCE", nullptr);
-  }
+                                     retain,
+                                     0,
+                                     1,
+                                     ccl::deep::CaptureReducerOverrides{
+                                         true, !raw, surface_capacity});
   if (f.ids) {
     c->set_object_manifest({{11u, "a"}, {22u, "b"}, {33u, "c"}});
   }
@@ -620,9 +607,7 @@ int run_surface_reducer_tests()
             c->set_object_manifest({{11u, "a"}, {22u, "b"}, {33u, "c"}});
           }
           check(c->surface_reducing());
-          set_env("CYCLES_DEEP_INGEST_CHUNK", tiny ? "1" : nullptr);
-          c->set_ingest_threads(int(threads));
-          set_env("CYCLES_DEEP_INGEST_CHUNK", nullptr);
+          c->set_ingest_threads(int(threads), tiny ? 1 : 0);
           check(c->ingest_threads() == int(threads));
           /* Passes of growing sample ranges, as the GPU scheduler issues them. */
           for (int start = 0, size = 1; start < f.samples;
@@ -654,9 +639,6 @@ int run_surface_reducer_tests()
     {
       const int w = 3, h = 2, n = 24;
       auto make = [&](const bool raw) {
-        if (raw) {
-          set_env("CYCLES_DEEP_SURFACE_REDUCE", "0");
-        }
         auto c = std::make_unique<Capture>(w,
                                            h,
                                            n,
@@ -672,8 +654,10 @@ int run_surface_reducer_tests()
                                            false,
                                            spill_root().string(),
                                            0,
-                                           true);
-        set_env("CYCLES_DEEP_SURFACE_REDUCE", nullptr);
+                                           true,
+                                           0,
+                                           1,
+                                           ccl::deep::CaptureReducerOverrides{true, !raw, {}});
         return c;
       };
       auto online = make(false), raw = make(true);
@@ -701,24 +685,21 @@ int run_surface_reducer_tests()
     {
       check(!make_capture(make_frame(2, 2, 8, false, 1), 1e-4f, false)->reducing());
       const Frame f = make_frame(2, 2, 9, false, 1);
-      set_env("CYCLES_DEEP_SURFACE_REDUCE", "0");
-      check(!make_capture(f, 1e-4f, false)->reducing());
-      set_env("CYCLES_DEEP_SURFACE_REDUCE", nullptr);
+
+      check(!make_capture(f, 1e-4f, false, false, true)->reducing());
       check(!make_capture(f, 0, false)->reducing());
       check(make_capture(f, 1e-4f, true)->surface_reducing());
-      set_env("CYCLES_DEEP_SURFACE_CAPACITY", "1");
       bool rejected = false;
       try {
-        make_capture(f, 1e-4f, false);
+        make_capture(f, 1e-4f, false, false, false, "1");
       }
       catch (const std::invalid_argument &) {
         rejected = true;
       }
       check(rejected);
-      set_env("CYCLES_DEEP_SURFACE_CAPACITY", "8");
-      check(make_capture(f, 1e-4f, false)->reducer_summary().find("surface_capacity=8") !=
-            std::string::npos);
-      set_env("CYCLES_DEEP_SURFACE_CAPACITY", nullptr);
+      check(make_capture(f, 1e-4f, false, false, false, "8")
+                ->reducer_summary()
+                .find("surface_capacity=8") != std::string::npos);
     }
     /* Duplicate and completion errors carry their numbers. */
     {

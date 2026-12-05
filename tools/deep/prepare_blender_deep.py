@@ -64,8 +64,12 @@ edit('CMakeLists.txt', 'if(WITH_CYCLES_PUGIXML OR OPENIMAGEIO_PUGIXML_FOUND)',
      'if(WITH_PUGIXML OR OPENIMAGEIO_PUGIXML_FOUND)')
 edit('CMakeLists.txt', '# Subdirectories\n', '''# Experimental deep capture is shared with the standalone renderer.
 option(WITH_CYCLES_DEEP "Enable deep image output" ON)
+option(WITH_CYCLES_DEEP_VALIDATION "Build internal deep validation hooks" OFF)
 if(WITH_CYCLES_DEEP)
   add_compile_definitions(WITH_CYCLES_DEEP)
+  if(WITH_CYCLES_DEEP_VALIDATION)
+    add_compile_definitions(WITH_CYCLES_DEEP_VALIDATION)
+  endif()
   add_subdirectory(deep)
 endif()
 
@@ -90,7 +94,23 @@ edit('blender/addon/properties.py', 'class CyclesRenderSettings(bpy.types.Proper
     deep_spill_path: StringProperty(
         name="Spill Directory", subtype='DIR_PATH', default="",
         options={'PATH_SUPPORTS_BLEND_RELATIVE'},
-        description="Folder for temporary deep capture files, deleted when closed; blank uses CYCLES_DEEP_SPILL_DIR, then the system temp folder. Large volume renders need a drive with room",
+        description="Folder for temporary deep capture files, deleted when closed; blank uses the system temporary folder. Large volume renders need a drive with room",
+    )
+    deep_spill_max_mb: IntProperty(
+        name="Spill Quota MiB", default=0, min=0,
+        description="Limit live temporary deep spill storage; 0 imposes no quota",
+    )
+    deep_spill_compression: IntProperty(
+        name="Spill Compression Level", default=1, min=0, max=22,
+        description="zstd level for temporary deep spill files; 0 stores raw records",
+    )
+    deep_ingest_threads: IntProperty(
+        name="GPU Ingest Threads", default=-1, min=-1, max=256,
+        description="Host workers for GPU deep ingest; -1 is automatic, 0 is synchronous, and the worker count is capped at 64",
+    )
+    deep_ingest_chunk_bytes: IntProperty(
+        name="GPU Ingest Chunk Bytes", default=0, min=0, max=67108864,
+        description="Chunk size for GPU deep ingest; 0 uses an automatic size",
     )
     deep_size: EnumProperty(name="Deep Size", default='EXACT',
         items=(('EXACT', "Exact", "Write every reconstructed sample with FLOAT channels"),
@@ -224,7 +244,10 @@ class CYCLES_RENDER_PT_output_deep(CyclesButtonsPanel, Panel):
         self.layout.use_property_split = True
         self.layout.use_property_decorate = False
         self.layout.prop(context.scene.cycles, "deep_output_path")
-        self.layout.prop(context.scene.cycles, "deep_spill_path")
+        settings = context.scene.cycles
+        for prop in ("deep_spill_path", "deep_spill_max_mb", "deep_spill_compression",
+                     "deep_ingest_threads", "deep_ingest_chunk_bytes"):
+            self.layout.prop(settings, prop)
         self.layout.prop(context.scene.cycles, "deep_size")
         if (sum(layer.cycles.use_pass_deep for layer in context.scene.view_layers) > 1 and
                 "{view_layer}" not in context.scene.cycles.deep_output_path):
@@ -283,6 +306,10 @@ edit('blender/sync.cpp', '  return params;\n}\n\nDenoiseParams BlenderSync::get_
     params.deep.memory_bytes = size_t(get_int(cscene, "deep_memory_mb")) * 1024 * 1024;
     params.deep.spill_dir = blender_absolute_path(
         *blender::G.main, &b_scene.id, get_string(cscene, "deep_spill_path"));
+    params.deep.spill_limit_bytes = uint64_t(get_int(cscene, "deep_spill_max_mb")) * 1024 * 1024;
+    params.deep.spill_compression_level = get_int(cscene, "deep_spill_compression");
+    params.deep.ingest_threads = get_int(cscene, "deep_ingest_threads");
+    params.deep.ingest_chunk_bytes = size_t(get_int(cscene, "deep_ingest_chunk_bytes"));
     /* Deep publication covers a complete frame. Native automatic tiling is not
      * part of that contract yet; capture storage itself can spill to disk. */
     params.use_auto_tile = false;
@@ -460,6 +487,7 @@ void BlenderOutputDriver::write_deep_render_tile(const DeepTile &tile)
     return row;
   }, check_cancel, begin_row, end_row);
   };
+#ifdef WITH_CYCLES_DEEP_VALIDATION
   /* Validation-only companion: both publications read the same immutable
    * accepted-camera capture. This avoids adaptive GPU variation in the
    * depth-domain check and avoids rendering or capturing the scene twice. */
@@ -491,6 +519,7 @@ void BlenderOutputDriver::write_deep_render_tile(const DeepTile &tile)
     if (compact)
       image.compact_statistics = &compact_statistics;
   }
+#endif
   publish(deep_path_);
   if (image.compact)
     LOG_INFO_IMPORTANT << deep::compact_summary(deep::compact_plan(image, tile.volume),
@@ -625,6 +654,14 @@ edit('blender/session.cpp', '''  /* get buffer parameters */
       b_engine, b_userpref, *b_scene, background, pixelsize);''', '''  /* get buffer parameters */
   const SessionParams session_params = BlenderSync::get_session_params(
       b_engine, b_userpref, *b_scene, background, pixelsize, &b_view_layer);''')
+edit('blender/python.cpp', '  if (ccl::guiding_supported()) {\n', '''#ifdef WITH_CYCLES_DEEP_VALIDATION
+  PyModule_AddObjectRef(mod, "with_deep_validation", Py_True);
+#else
+  PyModule_AddObjectRef(mod, "with_deep_validation", Py_False);
+#endif
+
+  if (ccl::guiding_supported()) {
+''')
 for relative, data in prepared.items():
     manifest['files'][relative] = hashlib.sha256(data).hexdigest()
 if args.check:

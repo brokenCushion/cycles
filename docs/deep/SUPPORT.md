@@ -57,10 +57,10 @@ network/power-loss/frame-transaction durability is not qualified. Scalar alpha
 does not encode arbitrary subpixel correlations or recover colour from beauty.
 
 Capture spill goes to delete-on-close files in the spill directory: Output > Deep >
-Spill Directory (Blender) or `--deep-spill-dir`, else `CYCLES_DEEP_SPILL_DIR`, else
-the system temp folder. The system removes them on close, crash or kill. The append
-stream is zstd-compressed in 64 KiB blocks; this is lossless and leaves deep EXR
-bytes unchanged (`CYCLES_DEEP_SPILL_COMPRESSION=0` stores raw records). Compression
+Spill Directory (Blender) or `--deep-spill-dir`, with the system temporary folder
+as the default. The system removes them on close, crash or kill. The append stream
+uses lossless zstd compression in 64 KiB blocks. Spill Compression Level (Blender)
+or `--deep-spill-compression` defaults to 1, and 0 stores raw records. Compression
 turns off when its roughly 430 KiB per band does not fit `deep_memory_mb/8`; the log
 then says `compression=off (budget)`. The identity index is a sparse file but still
 reaches width x height x samples x 24 B. Any capture error (I/O errors include errno,
@@ -68,7 +68,8 @@ bytes and file) stops the render: CPU within the current pass, CUDA/OptiX at the
 next pass boundary; the previous EXR is kept. After each pass the renderer projects
 the spill size; a non-adaptive render that cannot fit fails, an adaptive render gets
 a warning (its sample count is only an upper bound). Any render stops when free
-space, or the optional `CYCLES_DEEP_SPILL_MAX_MB` quota, drops below 256 MiB. Budget
+space or the remaining spill quota drops below 256 MiB. Set a quota with Spill
+Quota MiB (Blender) or `--deep-spill-max-mb`. The default 0 imposes no quota. Budget
 failures print the bytes needed and the minimum `deep_memory_mb`; the export row
 check runs before the first row is written. Strict surfaces remain unbounded.
 
@@ -84,7 +85,8 @@ log2(samples) curves per pixel. Resident nodes use deep_memory_mb/8 (hard cap 5/
 it); the rest go to delete-on-close node streams in the spill directory, compacted
 between passes. Duplicates, incomplete coverage, a node over the interval limit, or a
 reduction ledger over its allowance fail with numbers. Per-sample diagnostic records
-keep the raw spill as well. `CYCLES_DEEP_VOLUME_REDUCE=0` restores raw spill.
+keep the raw spill as well. In a validation-enabled build,
+`CYCLES_DEEP_VOLUME_REDUCE=0` restores raw spill.
 
 Compact deep output: Output > Deep > Deep Size (`--deep-size` in the standalone
 renderer) chooses Exact (default; files identical to earlier builds) or Compact.
@@ -105,20 +107,25 @@ costs are measured exactly per pixel against the publication ledger; a pixel tha
 fit fails the export with its numbers. Junkshop frame 2 full size: 3.02 GB -> 0.82 GB.
 
 Numeric surface layers above 8 samples accumulate a bounded running curve during
-render. `CYCLES_DEEP_SURFACE_REDUCE=0` restores the raw spill; `CYCLES_DEEP_SURFACE_CAPACITY`
-(validation only) sets the per-pixel breakpoint capacity. Output is byte-identical to
+render. In a build with `WITH_CYCLES_DEEP_VALIDATION=ON`,
+`CYCLES_DEEP_SURFACE_REDUCE=0` restores the raw spill and
+`CYCLES_DEEP_SURFACE_CAPACITY` sets the per-pixel breakpoint capacity.
+Output is byte-identical to
 the raw path unless a capacity merge happens, and the header bound E still holds.
 Strict surfaces remain unbounded (raw spill). DeepTile hosts that read per-sample
 records must request them (`deep_camera_records`).
 
-On CUDA/OptiX the host thread that reads back device batches only checks and queues each
-camera sample; host worker threads (one per CPU thread, each owning a fixed subset of
-pixels) run the online volume and surface reduction while the next batch renders. The
-queue uses at most 1/8 of the reducer share and counts against it. Output is
-byte-identical to synchronous ingest. Eviction to node streams is shared: threads that
+On CUDA/OptiX the host thread that reads back device batches checks and queues each
+camera sample. Host workers own fixed subsets of pixels and run online reduction
+while the next batch renders. Set GPU Ingest Threads (Blender) or
+`--deep-ingest-threads` to -1 for the automatic CPU thread count or 0 for synchronous
+ingest. There is a maximum of 64 workers. GPU Ingest Chunk Bytes (Blender) or
+`--deep-ingest-chunk-bytes` defaults to an automatic size at 0. The queue uses at most
+1/8 of the reducer share and counts against it. Output is byte-identical to
+synchronous ingest. Eviction to node streams is shared: threads that
 reach the 5/4 hard cap help evict whole bands instead of waiting, and node streams are
 compacted one band per thread between passes. Node tables that alone exceed
-deep_memory_mb/8 fail with their numbers. `CYCLES_DEEP_SPILL_MAX_MB` charges live spill
+deep_memory_mb/8 fail with their numbers. The spill quota charges live spill
 bytes (compaction gives node-stream bytes back). Export decoding of a compressed band
 (about 2.8 MiB) is charged to the staging allowance; a band that does not fit with it is
 re-bucketed into raw rows.

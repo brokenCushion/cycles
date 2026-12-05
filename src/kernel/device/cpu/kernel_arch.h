@@ -36,8 +36,10 @@ KernelDeepResult KERNEL_FUNCTION_FULL_NAME(deep_surface)(const ThreadKernelGloba
                                             bool volume,
                                             KernelDeepDensity *density, double eps_ray, unsigned int *evaluations,
                                             unsigned int *fallbacks, const KernelDeepTrace *trace);
+#  ifdef WITH_CYCLES_DEEP_VALIDATION
 bool KERNEL_FUNCTION_FULL_NAME(deep_volume_oracle)(const ThreadKernelGlobalsCPU *,
     const IntegratorStateCPU *, int, double, double, int, double *);
+#  endif
 #endif
 KERNEL_INTEGRATOR_SHADE_FUNCTION(megakernel);
 

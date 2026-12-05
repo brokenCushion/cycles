@@ -15,7 +15,7 @@ assert without_deep_blocks(base.replace(b'beauty();', b'changed_beauty();')) != 
 print('PASS beauty source boundary')
 
 # Shared queue additions and the deep-only header list cannot hide build flags.
-from record_beauty_build import beauty_identity, git
+from record_beauty_build import beauty_identity, git, session_beauty_source
 import hashlib, re
 source = git('show', 'HEAD:src/kernel/CMakeLists.txt')
 normalized = re.sub(rb'(?ms)^set\(SRC_KERNEL_DEEP_HEADERS\n.*?^\)\n', b'', source)
@@ -30,6 +30,8 @@ for name in ('src/scene/osl.cpp', 'src/scene/osl.h', 'src/scene/shader.h', 'src/
 session = git('show', 'HEAD:src/session/session.cpp')
 assert b'validate_deep_osl(scene.get());' in session
 assert b'scene->update(progress)' in session
+assert b'validate_deep_osl(scene.get());' not in session_beauty_source(session)
+assert session_beauty_source(session.replace(b'scene->update(progress)', b'scene->update(other)')) != session_beauty_source(session)
 print('PASS OSL metadata and exact Session validation boundary')
 
 # The deterministic deep evaluator is explicitly guarded. Stripping only those

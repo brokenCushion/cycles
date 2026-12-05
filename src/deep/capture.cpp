@@ -306,17 +306,6 @@ std::string utf8_path(const std::filesystem::path &path)
 {
   return narrow(path.wstring());
 }
-std::string environment(const wchar_t *name)
-{
-  wchar_t *value = nullptr;
-  size_t length = 0;
-  if (_wdupenv_s(&value, &length, name) != 0 || !value) {
-    return std::string();
-  }
-  const std::string result = narrow(value);
-  std::free(value);
-  return result;
-}
 std::string system_message(const DWORD code)
 {
   wchar_t *buffer = nullptr;
@@ -339,7 +328,6 @@ std::string system_message(const DWORD code)
   }
   return narrow(text);
 }
-#  define CYCLES_DEEP_ENV(name) environment(L##name)
 #else
 std::filesystem::path native_path(const std::string &text)
 {
@@ -349,12 +337,6 @@ std::string utf8_path(const std::filesystem::path &path)
 {
   return path.string();
 }
-std::string environment(const char *name)
-{
-  const char *value = std::getenv(name);
-  return value ? std::string(value) : std::string();
-}
-#  define CYCLES_DEEP_ENV(name) environment(name)
 #endif
 }  // namespace
 
@@ -715,7 +697,10 @@ Capture::Capture(const int width,
                  const bool ids,
                  const std::string &spill_dir,
                  const size_t reserved_bytes,
-                 const bool retain_samples)
+                 const bool retain_samples,
+                 const uint64_t spill_limit_bytes,
+                 const int spill_compression_level,
+                 const CaptureReducerOverrides &reducer_overrides)
     : error_setting_(error),
       width_(width),
       height_(height),
@@ -763,11 +748,7 @@ Capture::Capture(const int width,
   population_bytes_ = population_bytes;
   reserved_bytes_ = reserved_bytes;
   if (spill) {
-    /* Explicit directory, then CYCLES_DEEP_SPILL_DIR, then the system temp directory. */
     spill_directory_ = spill_dir;
-    if (spill_directory_.empty()) {
-      spill_directory_ = CYCLES_DEEP_ENV("CYCLES_DEEP_SPILL_DIR");
-    }
     if (spill_directory_.empty()) {
       std::error_code ec;
       spill_directory_ = utf8_path(std::filesystem::temp_directory_path(ec));
@@ -783,28 +764,15 @@ Capture::Capture(const int width,
                                     spill_directory_);
       }
     }
-    const std::string compression = CYCLES_DEEP_ENV("CYCLES_DEEP_SPILL_COMPRESSION");
 #ifdef WITH_CYCLES_DEEP_ZSTD
-    compression_ = 1;
-    if (!compression.empty()) {
-      char *end = nullptr;
-      const long level = std::strtol(compression.c_str(), &end, 10);
-      if (*end || level < 0 || level > ZSTD_maxCLevel()) {
-        throw std::invalid_argument(
-            "CYCLES_DEEP_SPILL_COMPRESSION must be 0 (raw) or a zstd level");
-      }
-      compression_ = int(level);
+    if (spill_compression_level < 0 || spill_compression_level > ZSTD_maxCLevel()) {
+      throw std::invalid_argument("Deep spill compression must be 0 (raw) or a zstd level");
     }
+    compression_ = spill_compression_level;
+#else
+    (void)spill_compression_level;
 #endif
-    const std::string quota = CYCLES_DEEP_ENV("CYCLES_DEEP_SPILL_MAX_MB");
-    if (!quota.empty()) {
-      char *end = nullptr;
-      const unsigned long long megabytes = std::strtoull(quota.c_str(), &end, 10);
-      if (*end || megabytes == 0 || megabytes > UINT64_MAX / mebibyte) {
-        throw std::invalid_argument("CYCLES_DEEP_SPILL_MAX_MB must be a positive MiB count");
-      }
-      spill_quota_bytes_ = megabytes * mebibyte;
-    }
+    spill_quota_bytes_ = spill_limit_bytes;
     /* Two MiB covers 480-lane host/device events and 64 media (1,994,496 bytes),
      * fixed scratch and I/O. Beauty/shader memory remains outside this budget.
      * Export decode scratch of a compressed band stream (export_decode_bytes,
@@ -913,8 +881,7 @@ Capture::Capture(const int width,
     index_sparse_ = true;
     /* Grid volumes above 8 samples reduce online; the raw spill remains only
      * when per-sample records are requested (or reduction is disabled). */
-    const bool reduce_volume = volume_grid && samples > 8 &&
-                               CYCLES_DEEP_ENV("CYCLES_DEEP_VOLUME_REDUCE") != "0";
+    const bool reduce_volume = volume_grid && samples > 8 && reducer_overrides.reduce_volume;
     /* Numeric surfaces accumulate online; requested per-sample records keep
      * the raw spill next to it (as for volumes), export reads the curve.
      * Strict surfaces keep the raw path (no merge allowance, and the raw path
@@ -923,10 +890,10 @@ Capture::Capture(const int width,
      * state must fit half its share; otherwise the raw path is used. */
     const size_t surface_share = retain_samples ? spill_memory_bytes_ / 2 : spill_memory_bytes_;
     bool reduce_surface = !volume && error > 0 && samples > 8 &&
-                          CYCLES_DEEP_ENV("CYCLES_DEEP_SURFACE_REDUCE") != "0" &&
+                          reducer_overrides.reduce_surface &&
                           PixelReducer::fixed_bytes(width, height) <= surface_share / 2;
     if (reduce_surface) {
-      const std::string capacity = CYCLES_DEEP_ENV("CYCLES_DEEP_SURFACE_CAPACITY");
+      const std::string &capacity = reducer_overrides.surface_capacity;
       if (!capacity.empty()) {
         char *end = nullptr;
         const unsigned long long value = std::strtoull(capacity.c_str(), &end, 10);
@@ -1036,24 +1003,19 @@ void Capture::make_reducer(const size_t ram, const double step)
                                             std::move(io),
                                             policy);
   if (threads) {
-    set_ingest_threads(threads);
+    set_ingest_threads(threads, ingest_chunk_bytes_);
   }
 }
-void Capture::set_ingest_threads(int threads)
+void Capture::set_ingest_threads(int threads, const size_t chunk_bytes)
 {
   if (ingest_) {
     ingest_->drain();
     ingest_.reset();
   }
-  const std::string text = CYCLES_DEEP_ENV("CYCLES_DEEP_INGEST_THREADS");
-  if (!text.empty()) {
-    char *end = nullptr;
-    const long value = std::strtol(text.c_str(), &end, 10);
-    if (*end || value < 0 || value > 256) {
-      throw std::invalid_argument("CYCLES_DEEP_INGEST_THREADS must be 0 (synchronous) to 256");
-    }
-    threads = int(value);
+  if (chunk_bytes > 64 * mebibyte) {
+    throw std::invalid_argument("Deep ingest chunk must be 0 (automatic) or 1..67108864 bytes");
   }
+  ingest_chunk_bytes_ = chunk_bytes;
   if (!reducer_ || threads <= 0 || exporting_) {
     return;
   }
@@ -1061,16 +1023,9 @@ void Capture::set_ingest_threads(int threads)
   /* Queue: an eighth of the reducer share, 64 KiB..64 MiB; chunks let every worker
    * hold work while the producer fills the next one. */
   const size_t queue = std::clamp<size_t>(reducer_->ram_limit() / 8, 64 * 1024, 64 * mebibyte);
-  size_t chunk = std::clamp<size_t>(queue / (4 * size_t(threads)), 4096, 256 * 1024);
-  const std::string chunk_text = CYCLES_DEEP_ENV("CYCLES_DEEP_INGEST_CHUNK");
-  if (!chunk_text.empty()) {
-    char *end = nullptr;
-    const unsigned long long value = std::strtoull(chunk_text.c_str(), &end, 10);
-    if (*end || value == 0 || value > 64 * mebibyte) {
-      throw std::invalid_argument("CYCLES_DEEP_INGEST_CHUNK must be 1..67108864 bytes");
-    }
-    chunk = size_t(value);
-  }
+  const size_t chunk = chunk_bytes ?
+                           chunk_bytes :
+                           std::clamp<size_t>(queue / (4 * size_t(threads)), 4096, 256 * 1024);
   ingest_ = std::make_unique<Ingest>(*this, unsigned(threads), chunk, queue);
 }
 int Capture::ingest_threads() const
@@ -1349,7 +1304,7 @@ void Capture::spill_written(const uint64_t bytes) const
   }
   const size_t done = completed_.load();
   throw SpaceError("free space in " + spill_directory_ +
-                   (spill_quota_bytes_ ? " (with CYCLES_DEEP_SPILL_MAX_MB quota " +
+                   (spill_quota_bytes_ ? " (with --deep-spill-max-mb quota " +
                                              std::to_string(spill_quota_bytes_) + " bytes)" :
                                          std::string()) +
                    " fell to " + std::to_string(available) + " bytes after " +
@@ -2121,9 +2076,11 @@ void Capture::reduce_record(const size_t pixel,
                                       nullptr);
       leaf = curve_sample(compact, leaf.camera.id, leaf.camera.weight);
     }
+#ifdef WITH_CYCLES_DEEP_VALIDATION
     if (collect_histogram) {
       histogram_record(ray_histogram_, leaf.intervals.size() + leaf.camera.events.size());
     }
+#endif
     reducer_->add(pixel, sample, encode_volume(leaf));
     if (!retain_samples_) {
       ++completed_;
@@ -2182,9 +2139,9 @@ VolumeCameraSample Capture::volume_sample(const int x,
     throw std::runtime_error(
         surface_policy_ ?
             "Per-sample deep surface records are not retained by the online accumulator; request "
-            "diagnostic records before rendering or set CYCLES_DEEP_SURFACE_REDUCE=0" :
+            "diagnostic records before rendering" :
             "Per-sample deep volume records are not retained by the online reducer; request "
-            "diagnostic records before rendering or set CYCLES_DEEP_VOLUME_REDUCE=0");
+            "diagnostic records before rendering");
   }
   KernelDeepResult result{};
   thread_local std::unordered_map<const Capture *, std::weak_ptr<ReadScratch>> cache;
@@ -2939,6 +2896,7 @@ std::vector<IntervalSample> Capture::fit_volume(std::vector<VolumeCameraSample> 
                              std::to_string(y));
   }
 }
+#ifdef WITH_CYCLES_DEEP_VALIDATION
 void Capture::histogram_record(Histogram &histogram, const size_t n)
 {
   int bucket = 0;
@@ -2952,6 +2910,7 @@ void Capture::histogram_record(Histogram &histogram, const size_t n)
   while (maximum < n && !histogram.maximum.compare_exchange_weak(maximum, uint64_t(n)))
     ;
 }
+#endif
 /* One balanced-tree combine, as in the export-time tree: the left operand
  * covers the lower samples and keeps its id; allowance R/(2 levels). */
 VolumeCameraSample Capture::combine_volume(VolumeCameraSample left,
@@ -2975,6 +2934,7 @@ VolumeCameraSample Capture::combine_volume(VolumeCameraSample left,
                                 x,
                                 y,
                                 statistics);
+#ifdef WITH_CYCLES_DEEP_VALIDATION
   if (collect_histogram) {
     int level = 0;
     while (level < histogram_levels - 1 && double(uint64_t(1) << (level + 1)) < weight) {
@@ -2982,6 +2942,7 @@ VolumeCameraSample Capture::combine_volume(VolumeCameraSample left,
     }
     histogram_record(level_histogram_[level], curve.size());
   }
+#endif
   return curve_sample(curve, id, weight);
 }
 uint64_t Capture::export_decode_bytes(const uint64_t raw_bytes) const
@@ -3167,6 +3128,7 @@ std::vector<IntervalSample> Capture::reconstruct_volume_pixel(const int x, const
   auto bytes = [](const VolumeCameraSample &sample) {
     return (sample.intervals.capacity() + sample.camera.events.capacity()) * 128;
   };
+#ifdef WITH_CYCLES_DEEP_VALIDATION
   /* Diagnostic interval counts (log only): per ray and per tree node level. */
   struct LocalHistogram {
     uint64_t count[histogram_buckets] = {}, total = 0, items = 0, maximum = 0;
@@ -3186,6 +3148,7 @@ std::vector<IntervalSample> Capture::reconstruct_volume_pixel(const int x, const
   if (collect_histogram) {
     histogram = std::make_unique<std::array<LocalHistogram, histogram_levels + 1>>();
   }
+#endif
   auto combine = [&](VolumeCameraSample left, VolumeCameraSample right) {
     const uint64_t id = left.camera.id;
     const double weight = left.camera.weight + right.camera.weight;
@@ -3196,6 +3159,7 @@ std::vector<IntervalSample> Capture::reconstruct_volume_pixel(const int x, const
                            budget.reconstruction / (2 * levels),
                            reconstruction_limit(),
                            budget.reconstruction / (2 * levels));
+#ifdef WITH_CYCLES_DEEP_VALIDATION
     if (histogram) {
       /* Level = ceil(log2(population)); balanced nodes have exact powers of two. */
       int level = 0;
@@ -3204,6 +3168,7 @@ std::vector<IntervalSample> Capture::reconstruct_volume_pixel(const int x, const
       }
       (*histogram)[1 + level].add(curve.size());
     }
+#endif
     return from_curve(curve, id, weight);
   };
   size_t retained_bytes = 0;
@@ -3221,9 +3186,11 @@ std::vector<IntervalSample> Capture::reconstruct_volume_pixel(const int x, const
           {sample}, budget.reconstruction, reconstruction_limit(), budget.density / 2);
       sample = from_curve(compact, sample.camera.id, sample.camera.weight);
     }
+#ifdef WITH_CYCLES_DEEP_VALIDATION
     if (histogram) {
       (*histogram)[0].add(sample.intervals.size() + sample.camera.events.size());
     }
+#endif
     size_t population = 1;
     /* Equal-sized adjacent groups form a balanced tree while the camera ledger
      * is read. Keep only logarithmically many curves, not every camera ray. */
@@ -3262,6 +3229,7 @@ std::vector<IntervalSample> Capture::reconstruct_volume_pixel(const int x, const
     }
     ledger.push_back(std::move(sample));
   }
+#ifdef WITH_CYCLES_DEEP_VALIDATION
   if (histogram) {
     for (int i = 0; i <= histogram_levels; ++i) {
       const LocalHistogram &local = (*histogram)[i];
@@ -3282,6 +3250,7 @@ std::vector<IntervalSample> Capture::reconstruct_volume_pixel(const int x, const
         ;
     }
   }
+#endif
   /* Share the existing reconstruction allowance between mixture fitting and
    * streaming reduction; the total published error budget is unchanged. */
   return fit(std::move(ledger),
@@ -3314,8 +3283,8 @@ std::string Capture::check_spill_space()
                                     UINT64_MAX;
     const uint64_t available = std::min(free_bytes, quota_free);
     const std::string advice =
-        ". Choose a larger spill directory (Output > Deep > Spill Directory, --deep-spill-dir or "
-        "CYCLES_DEEP_SPILL_DIR), or reduce samples, resolution or events";
+        ". Choose a larger spill directory (Output > Deep > Spill Directory or "
+        "--deep-spill-dir), or reduce samples, resolution or events";
     if (available < spill_reserve_bytes) {
       set_error(SPILL_SPACE,
                 "spill directory " + spill_directory_ + " has " + std::to_string(available) +
@@ -3392,13 +3361,13 @@ std::string Capture::check_spill_space()
   const size_t done = completed_.load();
   const std::string where = spill_directory_ + " (" + std::to_string(free_bytes) + " bytes free" +
                             (spill_quota_bytes_ ?
-                                 ", CYCLES_DEEP_SPILL_MAX_MB quota " +
+                                 ", --deep-spill-max-mb quota " +
                                      std::to_string(spill_quota_bytes_) + " bytes" :
                                  std::string()) +
                             ")";
   const std::string advice =
-      ". Choose a larger spill directory (Output > Deep > Spill Directory, --deep-spill-dir or "
-      "CYCLES_DEEP_SPILL_DIR), or reduce samples, resolution or events";
+      ". Choose a larger spill directory (Output > Deep > Spill Directory or "
+      "--deep-spill-dir), or reduce samples, resolution or events";
   const uint64_t available = std::min(free_bytes, quota_free);
   if (available < spill_reserve_bytes) {
     set_error(SPILL_SPACE,
@@ -3453,6 +3422,7 @@ std::string Capture::check_spill_space()
   return std::string();
 }
 
+#ifdef WITH_CYCLES_DEEP_VALIDATION
 std::string Capture::volume_histogram() const
 {
   std::ostringstream out;
@@ -3495,4 +3465,5 @@ std::string Capture::volume_histogram() const
   }
   return out.str();
 }
+#endif
 }  // namespace ccl::deep

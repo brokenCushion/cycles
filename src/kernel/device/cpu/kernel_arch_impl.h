@@ -87,16 +87,17 @@ DEFINE_INTEGRATOR_INIT_KERNEL(init_from_bake)
 #ifdef WITH_CYCLES_DEEP
 DEFINE_INTEGRATOR_SHADE_KERNEL(intersect_closest)
 
+#  ifdef WITH_CYCLES_DEEP_VALIDATION
 /* Independent CPU shader oracle. Host supplies scratch sized to the requested
  * fine step. No event construction, compression, fitting, or 8192-event cap. */
 bool KERNEL_FUNCTION_FULL_NAME(deep_volume_oracle)(const ThreadKernelGlobalsCPU *kg,
     const IntegratorStateCPU *camera, int object, double front, double back,
     int steps, double *sigma)
 {
-#  ifdef KERNEL_STUB
+#    ifdef KERNEL_STUB
   STUB_ASSERT(KERNEL_ARCH, deep_volume_oracle);
   return false;
-#  else
+#    else
   IntegratorStateCPU private_state = *camera;
   Ray ray{};
   integrator_state_read_ray(&private_state, &ray);
@@ -125,8 +126,9 @@ bool KERNEL_FUNCTION_FULL_NAME(deep_volume_oracle)(const ThreadKernelGlobalsCPU 
     sigma[i] = double(s.x) * double(len(ray.D)) / dz;
   }
   return true;
-#  endif
+#    endif
 }
+#  endif
 
 /* Independent straight visibility traversal. The accepted camera ray, differentials,
  * time and

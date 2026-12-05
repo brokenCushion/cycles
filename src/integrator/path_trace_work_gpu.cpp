@@ -22,6 +22,9 @@
 #  include "scene/film.h"
 #  include "util/time.h"
 #  include "util/scoped_defer.h"
+#  ifdef WITH_CYCLES_DEEP_VALIDATION
+#    include <cstdlib>
+#  endif
 #endif
 
 CCL_NAMESPACE_BEGIN
@@ -1339,8 +1342,12 @@ void PathTraceWorkGPU::capture_deep_tiles(const int num_tiles)
   const double capture_start = time_dt();
   SCOPED_DEFER(deep_capture_seconds_ += time_dt() - capture_start);
   deep::Capture *capture = deep_capture_;
-  if (capture->volume_grid() && capture->error() > 0 &&
-      !getenv("CYCLES_DEEP_VALIDATE_PLANE_LAYOUT")) {
+#  ifdef WITH_CYCLES_DEEP_VALIDATION
+  const bool validate_plane_layout = std::getenv("CYCLES_DEEP_VALIDATE_PLANE_LAYOUT") != nullptr;
+#  else
+  constexpr bool validate_plane_layout = false;
+#  endif
+  if (capture->volume_grid() && capture->error() > 0 && !validate_plane_layout) {
     capture_deep_flat(num_tiles);
     return;
   }

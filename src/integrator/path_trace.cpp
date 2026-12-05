@@ -21,8 +21,10 @@
 #  include "integrator/path_trace_work_gpu.h"
 #  include "deep/capture.h"
 #  include "util/algorithm.h"
-#  include <cstdlib>
-#  include <cstring>
+#  ifdef WITH_CYCLES_DEEP_VALIDATION
+#    include <cstdlib>
+#    include <cstring>
+#  endif
 #  include <stdexcept>
 #endif
 #include "session/display_driver.h"
@@ -832,21 +834,36 @@ void PathTrace::reset_deep(const DeepSettings &settings, const BufferParams &par
   if (settings.samples < 0)
     throw std::invalid_argument("Deep sample limit must be nonnegative");
   const int capture_samples = settings.samples ? min(samples, settings.samples) : samples;
+  deep::CaptureReducerOverrides reducer_overrides;
+#  ifdef WITH_CYCLES_DEEP_VALIDATION
+  if (const char *volume = std::getenv("CYCLES_DEEP_VOLUME_REDUCE")) {
+    reducer_overrides.reduce_volume = std::strcmp(volume, "0") != 0;
+  }
+  if (const char *surface = std::getenv("CYCLES_DEEP_SURFACE_REDUCE")) {
+    reducer_overrides.reduce_surface = std::strcmp(surface, "0") != 0;
+  }
+  if (const char *capacity = std::getenv("CYCLES_DEEP_SURFACE_CAPACITY")) {
+    reducer_overrides.surface_capacity = capacity;
+  }
+#  endif
   deep_capture_ = make_unique<deep::Capture>(
       params.width, params.height, capture_samples, capture_bytes,
       (settings.transparent || settings.volume) ? event_capacity : 0,
       true, adaptive, settings.volume, settings.volume_grid, TaskScheduler::max_concurrency(),
       settings.volume_shader_evaluation ? settings.error / 2 : settings.error,
       settings.samples ? capture_samples : 0, settings.ids, settings.spill_dir,
-      settings.memory_bytes - capture_bytes, output_driver_->deep_camera_records());
+      settings.memory_bytes - capture_bytes, output_driver_->deep_camera_records(),
+      settings.spill_limit_bytes, settings.spill_compression_level, reducer_overrides);
   deep_capture_->gpu_staging_bytes = gpu_staging_bytes;
   deep_capture_->open_diagnostics(output_driver_->deep_diagnostics_path());
+#  ifdef WITH_CYCLES_DEEP_VALIDATION
   {
     const char *histogram = std::getenv("CYCLES_DEEP_HISTOGRAM");
     deep_capture_->collect_histogram = settings.volume_grid &&
                                        (LOG_IS_ON(LOG_LEVEL_DEBUG) ||
                                         (histogram && std::strcmp(histogram, "0") != 0));
   }
+#  endif
   LOG_INFO_IMPORTANT << "Deep spill: directory=" << deep_capture_->spill_directory()
                      << " compression=" << (deep_capture_->spill_compression() ?
                                                 "zstd-" + std::to_string(deep_capture_->spill_compression()) :
@@ -864,16 +881,22 @@ void PathTrace::reset_deep(const DeepSettings &settings, const BufferParams &par
                              "off");
   if (settings.volume_shader_evaluation) {
     deep_capture_->volume_shader_error = settings.error;
+#  ifdef WITH_CYCLES_DEEP_VALIDATION
     deep_capture_->volume_shader_adaptive = !settings.volume_shader_fixed_step;
+#  else
+    deep_capture_->volume_shader_adaptive = true;
+#  endif
     deep_capture_->volume_step_min = settings.volume_step_min;
     deep_capture_->volume_step_max = settings.volume_step_max;
   }
   deep_capture_->z_tolerance = settings.error ? settings.z_tolerance : 0;
   deep_capture_->compact = settings.compact;
   deep_capture_->export_reduce = output_driver_->deep_surface_reduce();
+#  ifdef WITH_CYCLES_DEEP_VALIDATION
   const char *baseline = std::getenv("CYCLES_DEEP_Z_BASELINE");
   deep_capture_->retain_for_validation = (deep_capture_->z_tolerance > 0 || settings.compact) &&
                                          baseline && baseline[0];
+#  endif
   if (settings.ids)
     deep_capture_->set_object_manifest(settings.object_manifest);
   deep_capture_->holdout_manifest = settings.holdout_manifest;
@@ -881,7 +904,9 @@ void PathTrace::reset_deep(const DeepSettings &settings, const BufferParams &par
    * workers while it prepares the next batch (CPU render threads already
    * ingest in parallel). Output bytes do not depend on this. */
   if (device_->info.type != DEVICE_CPU && deep_capture_->reducing()) {
-    deep_capture_->set_ingest_threads(TaskScheduler::max_concurrency());
+    const int ingest_threads = settings.ingest_threads == -1 ? TaskScheduler::max_concurrency() :
+                                                           settings.ingest_threads;
+    deep_capture_->set_ingest_threads(ingest_threads, settings.ingest_chunk_bytes);
     LOG_INFO_IMPORTANT << "Deep ingest: host_threads=" << deep_capture_->ingest_threads();
   }
   for (auto &work : path_trace_works_) {
@@ -902,6 +927,7 @@ void PathTrace::write_deep_output()
   if (!output_driver_ || !output_driver_->supports_deep_output()) {
     throw std::runtime_error("Deep output driver was removed before delivery");
   }
+#  ifdef WITH_CYCLES_DEEP_VALIDATION
   /* Explicit diagnostic mode: validate native capture/beauty before spending
    * time on curve reconstruction. This does not publish or qualify deep output. */
   const char *capture_only = std::getenv("CYCLES_DEEP_VALIDATE_CAPTURE_ONLY");
@@ -909,6 +935,7 @@ void PathTrace::write_deep_output()
     LOG_INFO_IMPORTANT << "Deep validation: capture finalized; capture-only mode, no deep EXR publication";
     return;
   }
+#  endif
   const PathTraceDeepTile tile(*deep_capture_, full_params_.layer, full_params_.view,
                                [this] { return is_cancel_requested(); });
   const double export_start = time_dt();
@@ -937,8 +964,10 @@ void PathTrace::write_deep_output()
     LOG_INFO_IMPORTANT << (deep_capture_->surface_reducing() ? "Deep surface reducer exported: " :
                                                                "Deep volume reducer exported: ")
                        << deep_capture_->reducer_summary();
+#  ifdef WITH_CYCLES_DEEP_VALIDATION
   if (deep_capture_->collect_histogram)
     LOG_INFO_IMPORTANT << "Deep volume interval histogram: " << deep_capture_->volume_histogram();
+#  endif
   if (const size_t merged = deep_capture_->budget_merged_pixels())
     LOG_WARNING << "Deep: " << merged << " pixels needed more than "
                 << deep_capture_->reconstruction_limit()

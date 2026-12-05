@@ -23,6 +23,14 @@
 #include <vector>
 
 namespace ccl::deep {
+
+/* Alternate reducer paths used by low-level and renderer validation. */
+struct CaptureReducerOverrides {
+  bool reduce_volume = true;
+  bool reduce_surface = true;
+  std::string surface_capacity;
+};
+
 /* Unit-weight camera capture with fixed or independently counted populations.
  * The renderer selects disk spill;
  * in-memory mode is retained for reference tests. Spill uses checked fixed
@@ -49,7 +57,10 @@ class Capture {
           bool ids = false,
           const std::string &spill_dir = std::string(),
           size_t reserved_bytes = 0,
-          bool retain_samples = true);
+          bool retain_samples = true,
+          uint64_t spill_limit_bytes = 0,
+          int spill_compression_level = 1,
+          const CaptureReducerOverrides &reducer_overrides = {});
   ~Capture();
   void open_diagnostics(const std::string &path);
   bool diagnostics() const
@@ -77,8 +88,8 @@ class Capture {
   /* Grid-volume spill captures with more than 8 samples reduce each pixel during
    * render (the export-time balanced tree, run online): volume_sample, one-ray
    * fit and sibling combines at ingest, so intermediate storage is about
-   * popcount(n) curves per pixel. CYCLES_DEEP_VOLUME_REDUCE=0 restores the raw
-   * path. retain_samples also keeps the raw per-sample spill (diagnostic
+   * popcount(n) curves per pixel. Validation can select the raw path.
+   * retain_samples also keeps the raw per-sample spill (diagnostic
    * records need it); otherwise volume_sample is unavailable. */
   bool reducing() const
   {
@@ -92,10 +103,9 @@ class Capture {
    * at ingest (SurfaceAccumulator): no per-sample spill, exported bytes equal
    * reconstruct() of the raw records while no capacity merge happens. With
    * retain_samples (records/diagnostics) the raw spill is also kept. Strict
-   * surfaces, 8 or fewer samples and CYCLES_DEEP_SURFACE_REDUCE=0 keep the
-   * raw path only;
-   * CYCLES_DEEP_SURFACE_CAPACITY sets the per-pixel breakpoint capacity
-   * (default 4096). */
+   * surfaces and captures of eight or fewer samples keep only the raw path.
+   * Validation can select the raw path or adjust the per-pixel breakpoint
+   * capacity (normally 4096). */
   bool surface_reducing() const
   {
     return bool(surface_policy_);
@@ -127,9 +137,8 @@ class Capture {
    * finalize(), end_pass() and destruction wait for (or, on destruction,
    * discard) queued records. Call before the first sample; 0 restores
    * synchronous ingest. Without an online reducer it has no effect.
-   * CYCLES_DEEP_INGEST_THREADS overrides the count (0 = synchronous) and
-   * CYCLES_DEEP_INGEST_CHUNK the record chunk size in bytes (validation). */
-  void set_ingest_threads(int threads);
+   * A zero chunk size uses the automatic queue-derived size. */
+  void set_ingest_threads(int threads, size_t chunk_bytes = 0);
   int ingest_threads() const;
   /* Log line for the online reducer (empty when not reducing). */
   std::string reducer_summary() const;
@@ -150,7 +159,11 @@ class Capture {
   }
   float z_tolerance = 0;
   bool compact = false;               /* Compact output size; affects only the EXR writer. */
+#ifdef WITH_CYCLES_DEEP_VALIDATION
   bool retain_for_validation = false; /* Same-capture companion export, disk only. */
+#else
+  static constexpr bool retain_for_validation = false;
+#endif
   bool volume() const
   {
     return volume_;
@@ -226,7 +239,7 @@ class Capture {
   };
   SpillStatistics spill_statistics() const;
   /* Spill files are delete-on-close files in this directory: the constructor
-   * argument, else CYCLES_DEEP_SPILL_DIR, else the system temp directory. */
+   * argument, else the system temporary directory. */
   const std::string &spill_directory() const
   {
     return spill_directory_;
@@ -251,15 +264,17 @@ class Capture {
    * to the sample count, plus the index, the largest export re-bucket copy, a 5%
    * margin and a 256 MiB reserve. Non-adaptive captures fail when it does not
    * fit; adaptive captures (whose final count is only bounded) get a warning.
-   * Any capture fails when free space or the optional CYCLES_DEEP_SPILL_MAX_MB
-   * quota falls below the reserve. Call only between render passes. Returns a
+   * Any capture fails when free space or the remaining spill quota falls below
+   * the reserve. Call only between render passes. Returns a
    * warning, or an empty string. */
   static constexpr uint64_t spill_reserve_bytes = uint64_t(256) * 1024 * 1024;
   std::string check_spill_space();
+#ifdef WITH_CYCLES_DEEP_VALIDATION
   /* Diagnostic interval-count histograms for grid volumes, gathered during export
    * when enabled (debug log level or CYCLES_DEEP_HISTOGRAM). Log only. */
   bool collect_histogram = false;
   std::string volume_histogram() const;
+#endif
   /* Distinct pixels whose volume curve needed more than reconstruction_limit()
    * samples and had similar neighboring samples merged to fit.
    * Read after export for one warning per render. */
@@ -314,12 +329,14 @@ class Capture {
    * copies); drives the in-render free-space floor. Compaction gives node
    * stream bytes back (spill_released_), so the quota charges live bytes. */
   mutable std::atomic<uint64_t> spill_written_{0}, spill_released_{0};
+#ifdef WITH_CYCLES_DEEP_VALIDATION
   /* Interval-count histograms: per-ray curves and balanced-tree nodes by level. */
   static constexpr int histogram_buckets = 18, histogram_levels = 13;
   struct Histogram {
     std::atomic<uint64_t> count[histogram_buckets] = {}, total{0}, items{0}, maximum{0};
   };
   mutable Histogram ray_histogram_, level_histogram_[histogram_levels];
+#endif
   bool ids_ = false;
   float error_setting_ = 0;
   size_t volume_row_sample_limit_ = 0;
@@ -513,7 +530,9 @@ class Capture {
   std::unique_ptr<SurfacePolicy> surface_policy_;
   size_t surface_capacity_ = 4096;
   mutable SurfaceAccumulatorStatistics surface_statistics_;
+#ifdef WITH_CYCLES_DEEP_VALIDATION
   static void histogram_record(Histogram &histogram, size_t n);
+#endif
   mutable std::atomic<int> error_{0};
   std::atomic<KernelDeepError> failure_{DEEP_ERROR_NONE};
   enum Error {
@@ -537,6 +556,7 @@ class Capture {
    * (workers joined) before the reducer and spill state. */
   class Ingest;
   friend class Ingest;
+  size_t ingest_chunk_bytes_ = 0;
   std::unique_ptr<Ingest> ingest_;
   void drain_ingest() const;
 };

@@ -9,6 +9,9 @@
 #  include <cmath>
 #  include <cstring>
 #endif
+#ifndef __KERNEL_METAL__
+#  include <cfloat>
+#endif
 
 CCL_NAMESPACE_BEGIN
 

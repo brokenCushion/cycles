@@ -11,6 +11,9 @@
 #ifdef __KERNEL_OPTIX__
 #  include "kernel/deep/volume_optix.h"
 #endif
+#ifndef __KERNEL_METAL__
+#  include <cfloat>
+#endif
 
 CCL_NAMESPACE_BEGIN
 

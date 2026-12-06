@@ -27,6 +27,7 @@
 #include "util/progress.h"
 
 #include <algorithm>
+#include <cfloat>
 #include <cmath>
 #ifdef WITH_CYCLES_DEEP_VALIDATION
 #  include <cstdlib>

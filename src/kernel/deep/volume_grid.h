@@ -7,6 +7,9 @@
 #include "kernel/deep/grid.h"
 #include "kernel/deep/write.h"
 #include "kernel/util/nanovdb.h"
+#ifndef __KERNEL_METAL__
+#  include <cfloat>
+#endif
 
 CCL_NAMESPACE_BEGIN
 

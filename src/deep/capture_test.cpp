@@ -6,6 +6,7 @@
 #include "deep/osl_features.h"
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
 #include <cstdlib>
 #include <cstring>
 #include <filesystem>

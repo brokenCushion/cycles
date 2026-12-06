@@ -4,6 +4,9 @@
 
 #pragma once
 #include "kernel/globals.h"
+#ifndef __KERNEL_METAL__
+#  include <cfloat>
+#endif
 
 CCL_NAMESPACE_BEGIN
 

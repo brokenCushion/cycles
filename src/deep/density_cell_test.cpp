@@ -2,10 +2,6 @@
  *
  * SPDX-License-Identifier: Apache-2.0 */
 
-#ifndef CCL_NAMESPACE_BEGIN
-#  define CCL_NAMESPACE_BEGIN namespace ccl {
-#  define CCL_NAMESPACE_END }
-#endif
 #include "deep/volume.h"
 #include "kernel/deep/density.h"
 #include "kernel/deep/grid.h"
@@ -23,6 +19,22 @@
 #include <vector>
 
 namespace {
+
+using ccl::DEEP_ERROR_EVENT_CAPACITY;
+using ccl::DEEP_ERROR_NONE;
+using ccl::DEEP_EVENT_SURFACE;
+using ccl::DEEP_EVENT_VOLUME;
+using ccl::DEEP_EVENT_VOLUME_CUBIC;
+using ccl::DEEP_FALLBACK_MERGED;
+using ccl::DEEP_FLAT_COUNT_LIMIT;
+using ccl::KernelDeepDensity;
+using ccl::KernelDeepError;
+using ccl::KernelDeepEvent;
+using ccl::KernelDeepWriteState;
+using ccl::deep_event_object;
+using ccl::deep_event_pack;
+using ccl::deep_event_type;
+
 void check(const bool condition, const char *message)
 {
   if (!condition) {
@@ -112,20 +124,20 @@ void grid_tests()
       for (const double start :
            {std::nextafter(crossing, 0.0), crossing, std::nextafter(crossing, end)})
       {
-        DeepGridCursor<double> cursor{};
-        DeepGridSegment<double> segment{};
+        KernelDeepGridCursor<double> cursor{};
+        KernelDeepGridSegment<double> segment{};
         check(deep_grid_begin(&cursor, origin, direction, start, end, 3),
               "Rounded start boundary rejected");
         if (start < crossing) {
-          check(deep_grid_next(&cursor, &segment) == DEEP_GRID_SEGMENT && segment.front == start &&
+          check(deep_grid_next(&cursor, &segment) == DEEP_GRID_STEP_SEGMENT && segment.front == start &&
                     segment.back == crossing && segment.cell[0] == (sign > 0 ? 0 : -1),
                 "Start correction skipped a positive-length interval");
         }
-        check(deep_grid_next(&cursor, &segment) == DEEP_GRID_SEGMENT &&
+        check(deep_grid_next(&cursor, &segment) == DEEP_GRID_STEP_SEGMENT &&
                   segment.front == std::max(start, crossing) && segment.back == end &&
                   segment.cell[0] == (sign > 0 ? 1 : -2),
               "Rounded start selected a zero-length interpolation cell");
-        check(deep_grid_next(&cursor, &segment) == DEEP_GRID_DONE,
+        check(deep_grid_next(&cursor, &segment) == DEEP_GRID_STEP_DONE,
               "Rounded-start ray did not finish");
       }
     }
@@ -161,11 +173,11 @@ void grid_tests()
     }
     std::sort(boundaries.begin(), boundaries.end());
     boundaries.erase(std::unique(boundaries.begin(), boundaries.end()), boundaries.end());
-    DeepGridCursor<double> cursor{};
+    KernelDeepGridCursor<double> cursor{};
     check(deep_grid_begin(&cursor, origin, direction, start, end, 100), "Grid init failed");
     for (size_t i = 1; i < boundaries.size(); ++i) {
-      DeepGridSegment<double> segment{};
-      check(deep_grid_next(&cursor, &segment) == DEEP_GRID_SEGMENT, "Missing grid segment");
+      KernelDeepGridSegment<double> segment{};
+      check(deep_grid_next(&cursor, &segment) == DEEP_GRID_STEP_SEGMENT, "Missing grid segment");
       check(segment.front == boundaries[i - 1] && segment.back == boundaries[i],
             "Grid traversal skipped or duplicated a boundary");
       for (int axis = 0; axis < 3; ++axis) {
@@ -174,18 +186,18 @@ void grid_tests()
         check(segment.cell[axis] == int(std::floor(midpoint)), "Incorrect interpolation cell");
       }
     }
-    DeepGridSegment<double> unused{};
-    check(deep_grid_next(&cursor, &unused) == DEEP_GRID_DONE, "Grid did not finish");
+    KernelDeepGridSegment<double> unused{};
+    check(deep_grid_next(&cursor, &unused) == DEEP_GRID_STEP_DONE, "Grid did not finish");
   }
   for (const bool reverse : {false, true}) {
     const double origin[] = {reverse ? 2.0 : -2.0, .25, .25};
     const double direction[] = {reverse ? -1.0 : 1.0, 0, 0};
-    DeepGridCursor<double> cursor{};
+    KernelDeepGridCursor<double> cursor{};
     check(deep_grid_begin(&cursor, origin, direction, 0.0, 4.0, 16), "Tent init failed");
-    DeepGridSegment<double> segment{};
+    KernelDeepGridSegment<double> segment{};
     double tau = 0;
-    DeepGridStep step;
-    while ((step = deep_grid_next(&cursor, &segment)) == DEEP_GRID_SEGMENT) {
+    KernelDeepGridStep step;
+    while ((step = deep_grid_next(&cursor, &segment)) == DEEP_GRID_STEP_SEGMENT) {
       double corners[8], a[3], b[3];
       for (int corner = 0; corner < 8; ++corner) {
         bool at_origin = true;
@@ -201,22 +213,22 @@ void grid_tests()
       tau += deep_density_integral(deep_trilinear_density(corners, a, b),
                                    segment.back - segment.front);
     }
-    check(step == DEEP_GRID_DONE && std::abs(tau - .5625) < 1e-14,
+    check(step == DEEP_GRID_STEP_DONE && std::abs(tau - .5625) < 1e-14,
           "Cell traversal missed one-voxel tent feature");
   }
-  DeepGridCursor<double> cursor{};
-  DeepGridSegment<double> segment{};
+  KernelDeepGridCursor<double> cursor{};
+  KernelDeepGridSegment<double> segment{};
   const double origin[] = {0, 0, 0}, direction[] = {1, 0, 0}, zero[] = {0, 0, 0};
   check(!deep_grid_begin(&cursor, origin, zero, 0.0, 1.0, 2), "Zero ray accepted");
-  check(deep_grid_next(&cursor, &segment) == DEEP_GRID_INVALID, "Invalid ray appeared complete");
+  check(deep_grid_next(&cursor, &segment) == DEEP_GRID_STEP_INVALID, "Invalid ray appeared complete");
   check(!deep_grid_begin(&cursor, origin, direction, 1.0, 1.0, 2), "Empty range accepted");
   check(!deep_grid_begin(
             &cursor, origin, direction, 0.0, std::numeric_limits<double>::infinity(), 2),
         "Infinite range accepted");
   check(deep_grid_begin(&cursor, origin, direction, 0.0, 3.0, 2), "Limited init failed");
-  check(deep_grid_next(&cursor, &segment) == DEEP_GRID_SEGMENT &&
-            deep_grid_next(&cursor, &segment) == DEEP_GRID_SEGMENT &&
-            deep_grid_next(&cursor, &segment) == DEEP_GRID_LIMIT,
+  check(deep_grid_next(&cursor, &segment) == DEEP_GRID_STEP_SEGMENT &&
+            deep_grid_next(&cursor, &segment) == DEEP_GRID_STEP_SEGMENT &&
+            deep_grid_next(&cursor, &segment) == DEEP_GRID_STEP_LIMIT,
         "Traversal exhaustion was not explicit");
 }
 /* Event capacity fallback (kernel/deep/merge.h, deep_event_reserve): the
@@ -260,7 +272,7 @@ struct MergeLane {
         events.data(),
         density.data(),
         count * stride,
-        {deep_event_pack(DEEP_VOLUME, object), float(front), float(back), 0, float(tau)},
+        {deep_event_pack(DEEP_EVENT_VOLUME, object), float(front), float(back), 0, float(tau)},
         companions ? &companion : nullptr,
         &write);
     ++count;
@@ -280,7 +292,7 @@ struct MergeLane {
     ccl::deep_write_event(events.data(),
                           density.data(),
                           count * stride,
-                          {deep_event_pack(DEEP_SURFACE, object), depth, depth, alpha, facing},
+                          {deep_event_pack(DEEP_EVENT_SURFACE, object), depth, depth, alpha, facing},
                           nullptr,
                           &write);
     ++count;
@@ -290,13 +302,13 @@ struct MergeLane {
   void span(const int i, double &front, double &back, double &tau) const
   {
     const KernelDeepEvent &e = events[size_t(i) * stride];
-    if (deep_event_type(e) == DEEP_SURFACE || !companions) {
+    if (deep_event_type(e) == DEEP_EVENT_SURFACE || !companions) {
       front = e.front, back = e.back, tau = e.optical_depth;
       return;
     }
     int ordinal = 0;
     for (int j = 0; j < i; ++j) {
-      ordinal += deep_event_type(events[size_t(j) * stride]) != DEEP_SURFACE;
+      ordinal += deep_event_type(events[size_t(j) * stride]) != DEEP_EVENT_SURFACE;
     }
     const KernelDeepDensity &c = density[compact ? size_t(ordinal) : size_t(i) * stride];
     check(e.front == float(c.front) && e.back == float(c.back), "Merged companion bounds differ");
@@ -384,13 +396,13 @@ void merge_tests()
             double front, back, t;
             lane.span(i, front, back, t);
             const KernelDeepEvent &e = lane.events[size_t(i) * stride];
-            if (deep_event_type(e) == DEEP_SURFACE) {
+            if (deep_event_type(e) == DEEP_EVENT_SURFACE) {
               ++surfaces;
               check(e.surface_alpha == .25f && deep_event_object(e) == 3, "Surface was merged");
               continue;
             }
             with_companion += companions;
-            check(deep_event_type(e) == DEEP_VOLUME, "Merged event kind");
+            check(deep_event_type(e) == DEEP_EVENT_VOLUME, "Merged event kind");
             /* Every kept boundary is an original one; its prefix optical
              * depth (hence transmittance) equals the exact sum. */
             auto find = [&](const double z) {
@@ -438,7 +450,7 @@ void merge_tests()
           ccl::deep_write_event(nullptr,
                                 nullptr,
                                 0,
-                                {deep_event_pack(DEEP_VOLUME, 1), 1, 2, 0, 1},
+                                {deep_event_pack(DEEP_EVENT_VOLUME, 1), 1, 2, 0, 1},
                                 nullptr,
                                 &counted);
           ++count;
@@ -531,21 +543,21 @@ void merge_tests()
     lane.span(7, front, back, tau);
     check(front == 12 && back == 13 && tau == .25, "Streaming tail changed the newest span");
   }
-  /* Strict (no DEEP_VOLUME companions): cubic cells merge into a FLOAT span. */
+  /* Strict (no DEEP_EVENT_VOLUME companions): cubic cells merge into a FLOAT span. */
   {
     std::vector<KernelDeepEvent> events(3);
     std::vector<KernelDeepDensity> density(3);
     for (int i = 0; i < 3; ++i) {
-      events[i] = {deep_event_pack(DEEP_VOLUME_CUBIC, 4), float(1 + i), float(2 + i), 0, 0};
+      events[i] = {deep_event_pack(DEEP_EVENT_VOLUME_CUBIC, 4), float(1 + i), float(2 + i), 0, 0};
       density[i] = {{1, 2, 3, float(i)}, double(1 + i), double(2 + i)};
     }
     int companions = 0;
     check(ccl::deep_merge_events(
               events.data(), density.data(), 1, 3, false, false, 1, &companions) == 1 &&
-              companions == 2 && deep_event_type(events[0]) == DEEP_VOLUME &&
+              companions == 2 && deep_event_type(events[0]) == DEEP_EVENT_VOLUME &&
               deep_event_object(events[0]) == 4 && events[0].front == 1 && events[0].back == 3 &&
               events[0].optical_depth == 1.5f + 1.75f &&
-              deep_event_type(events[1]) == DEEP_VOLUME_CUBIC && density[1].optical_depth[3] == 2,
+              deep_event_type(events[1]) == DEEP_EVENT_VOLUME_CUBIC && density[1].optical_depth[3] == 2,
           "Strict cubic merge");
   }
   /* Surfaces only: the nearest-depth pair of one object; planes shift density. */
@@ -570,10 +582,10 @@ void merge_tests()
           "Unmergeable lane did not fail");
     /* Invalid values never merge. */
     std::vector<KernelDeepEvent> bad = {
-        {deep_event_pack(DEEP_VOLUME, 1), 1, 2, 0, std::numeric_limits<float>::quiet_NaN()},
-        {deep_event_pack(DEEP_VOLUME, 1), 2, 3, 0, 1},
-        {deep_event_pack(DEEP_SURFACE, 1), 4, 4, 1.5f, 0},
-        {deep_event_pack(DEEP_SURFACE, 1), 5, 5, .5f, 0}};
+        {deep_event_pack(DEEP_EVENT_VOLUME, 1), 1, 2, 0, std::numeric_limits<float>::quiet_NaN()},
+        {deep_event_pack(DEEP_EVENT_VOLUME, 1), 2, 3, 0, 1},
+        {deep_event_pack(DEEP_EVENT_SURFACE, 1), 4, 4, 1.5f, 0},
+        {deep_event_pack(DEEP_EVENT_SURFACE, 1), 5, 5, .5f, 0}};
     int companions = 0;
     check(ccl::deep_merge_events(bad.data(), nullptr, 1, 4, false, false, 4, &companions) == 0,
           "Invalid events merged");

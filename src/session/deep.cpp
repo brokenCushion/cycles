@@ -314,7 +314,7 @@ static bool shader_evaluated_volume(const Scene *scene,
                                     const Shader *shader)
 {
   return settings.volume && shader->graph->output()->input("Volume")->link &&
-         (scene->params.shadingsystem == SHADINGSYSTEM_OSL || settings.volume_shader_eval ||
+         (scene->params.shadingsystem == SHADINGSYSTEM_OSL || settings.volume_shader_evaluation_requested() ||
           deep_velocity_shaders.count(shader));
 }
 
@@ -659,11 +659,11 @@ void validate_deep_scene(Scene *scene, SessionParams &params)
   const bool transparent = params.deep.transparent;
   const bool volume = params.deep.volume;
   params.deep.volume_grid = false;
-  params.deep.volume_shader_evaluation = false;
+  params.deep.resolve_volume_shader_evaluation(false);
   params.deep.volume_step_min = params.deep.volume_step_max = 0;
   require_deep(std::isfinite(params.deep.volume_step) && params.deep.volume_step >= 0,
                "deep volume step must be finite and nonnegative");
-  require_deep(!params.deep.volume_shader_eval || volume,
+  require_deep(!params.deep.volume_shader_evaluation_requested() || volume,
                "--deep-volume-shader-eval requires --deep-volume");
   for (Geometry *geometry : scene->geometry) {
     params.deep.volume_grid |= volume && geometry->geometry_type == Geometry::VOLUME;
@@ -680,27 +680,29 @@ void validate_deep_scene(Scene *scene, SessionParams &params)
       }
     }
   }
+  bool evaluate_volume_shaders = false;
   for (Geometry *geometry : scene->geometry) {
     for (Node *node : geometry->get_used_shaders()) {
-      params.deep.volume_shader_evaluation |= shader_evaluated_volume(
+      evaluate_volume_shaders |= shader_evaluated_volume(
           scene, params.deep, static_cast<Shader *>(node));
     }
   }
-  if (params.deep.volume_shader_evaluation && params.device.type == DEVICE_OPTIX &&
+  params.deep.resolve_volume_shader_evaluation(evaluate_volume_shaders);
+  if (evaluate_volume_shaders && params.device.type == DEVICE_OPTIX &&
       scene->params.shadingsystem == SHADINGSYSTEM_OSL)
   {
     LOG_WARNING << "Deep: OSL volume shaders on OptiX can take several minutes to set up. "
                    "CPU or SVM shaders start much faster.";
   }
-  params.deep.volume_grid |= params.deep.volume_shader_evaluation;
+  params.deep.volume_grid |= evaluate_volume_shaders;
 #ifndef WITH_NANOVDB
-  require_deep(!params.deep.volume_shader_evaluation,
+  require_deep(!evaluate_volume_shaders,
                "shader-evaluated volumes require NanoVDB capture buffers");
 #endif
   require_deep(deep_velocity_shaders.empty() || params.deep.error > 2e-6f,
                "velocity-grid motion blur on deep volumes requires numeric --deep-error greater "
                "than 2e-6 (Deep Error other than strict); advected grids are shader-evaluated");
-  require_deep(!params.deep.volume_shader_evaluation || params.deep.error > 2e-6f,
+  require_deep(!evaluate_volume_shaders || params.deep.error > 2e-6f,
                "shader-evaluated volumes require numeric --deep-error greater than 2e-6; strict "
                "reproduces legacy analytic output");
   require_deep(params.deep.max_events >= 1 &&

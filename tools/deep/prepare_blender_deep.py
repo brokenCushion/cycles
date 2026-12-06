@@ -278,7 +278,7 @@ edit('blender/sync.cpp', '  return params;\n}\n\nDenoiseParams BlenderSync::get_
   if (params.deep.enabled) {
     params.deep.transparent = true;
     params.deep.volume = get_boolean(cscene, "use_deep_volume");
-    params.deep.volume_shader_eval = get_boolean(cscene, "use_deep_volume_shader_eval");
+    params.deep.request_volume_shader_evaluation(get_boolean(cscene, "use_deep_volume_shader_eval"));
     params.deep.volume_step = get_float(cscene, "deep_volume_step");
     params.deep.error = get_float(cscene, "deep_error");
     params.deep.z_tolerance = get_float(cscene, "deep_z_tolerance");
@@ -289,7 +289,7 @@ edit('blender/sync.cpp', '  return params;\n}\n\nDenoiseParams BlenderSync::get_
     if (volume_mode != 0)
       params.deep.volume = volume_mode == 1;
     if (!params.deep.volume) {
-      params.deep.volume_shader_eval = false;
+      params.deep.request_volume_shader_evaluation(false);
       params.deep.volume_step = 0;
     }
     params.deep.compact = get_enum(cscene, "deep_size") == 1;
@@ -340,7 +340,7 @@ edit('blender/output_driver.h', '  bool read_render_tile(const Tile &tile) overr
 edit('blender/output_driver.cpp', '#include "blender/output_driver.h"\n', '''#include "blender/output_driver.h"
 #ifdef WITH_CYCLES_DEEP
 #  include "deep/exr_writer.h"
-#  include "deep/publication.h"
+#  include "deep/atomic_file_publish.h"
 #  include <algorithm>
 #  include <fstream>
 #  include <iomanip>

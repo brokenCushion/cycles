@@ -25,7 +25,7 @@ __global__ void read_native_cell(const nanovdb::NanoGrid<T> *grid,
 {
   nanovdb::CachedReadAccessor<T> accessor(grid->tree().root());
   const double origin[] = {0, 0, 0}, direction[] = {1, 0, 0};
-  const DeepGridSegment<double> segment{{0, 0, 0}, 0, 1};
+  const KernelDeepGridSegment<double> segment{{0, 0, 0}, 0, 1};
   *error = deep_volume_grid_cell(accessor, origin, direction, segment, 1.0, 1.0, output);
 }
 template __global__ void read_native_cell<float>(const nanovdb::NanoGrid<float> *,
@@ -64,16 +64,16 @@ __global__ void evaluate_cells(const CellCase *cases, CellResult *results, const
     origin[axis] = 8 * input.start[axis] - 4;
     direction[axis] = 5 * (input.end[axis] - input.start[axis]);
   }
-  DeepGridCursor<double> cursor{};
+  KernelDeepGridCursor<double> cursor{};
   if (!deep_grid_begin(&cursor, origin, direction, .125, 2.5, 64)) {
-    results[i].grid_status = DEEP_GRID_INVALID;
+    results[i].grid_status = DEEP_GRID_STEP_INVALID;
     return;
   }
-  DeepGridSegment<double> segment{};
+  KernelDeepGridSegment<double> segment{};
   unsigned long long hash = 14695981039346656037ull;
   int segments = 0;
-  DeepGridStep step;
-  while ((step = deep_grid_next(&cursor, &segment)) == DEEP_GRID_SEGMENT) {
+  KernelDeepGridStep step;
+  while ((step = deep_grid_next(&cursor, &segment)) == DEEP_GRID_STEP_SEGMENT) {
     for (int axis = 0; axis < 3; ++axis) {
       hash = (hash ^ static_cast<unsigned int>(segment.cell[axis])) * 1099511628211ull;
     }
@@ -127,20 +127,20 @@ __global__ void evaluate_clipped_grids(CellResult *results)
                        i % 3 == 1 ? crossing :
                                     nextafter(crossing, end);
   const double origin[3] = {sign * o, .25, .25}, direction[3] = {sign * d, 0, 0};
-  DeepGridCursor<double> cursor{};
-  DeepGridSegment<double> segment{};
+  KernelDeepGridCursor<double> cursor{};
+  KernelDeepGridSegment<double> segment{};
   bool valid = deep_grid_begin(&cursor, origin, direction, start, end, 3);
   if (valid && start < crossing) {
-    valid = deep_grid_next(&cursor, &segment) == DEEP_GRID_SEGMENT && segment.front == start &&
+    valid = deep_grid_next(&cursor, &segment) == DEEP_GRID_STEP_SEGMENT && segment.front == start &&
             segment.back == crossing && segment.cell[0] == (sign > 0 ? 0 : -1);
   }
   if (valid) {
-    valid = deep_grid_next(&cursor, &segment) == DEEP_GRID_SEGMENT &&
+    valid = deep_grid_next(&cursor, &segment) == DEEP_GRID_STEP_SEGMENT &&
             segment.front == (start > crossing ? start : crossing) && segment.back == end &&
             segment.cell[0] == (sign > 0 ? 1 : -2) &&
-            deep_grid_next(&cursor, &segment) == DEEP_GRID_DONE;
+            deep_grid_next(&cursor, &segment) == DEEP_GRID_STEP_DONE;
   }
-  results[i].grid_status = valid ? DEEP_GRID_DONE : DEEP_GRID_INVALID;
+  results[i].grid_status = valid ? DEEP_GRID_STEP_DONE : DEEP_GRID_STEP_INVALID;
 }
 int main()
 {
@@ -203,7 +203,7 @@ int main()
           expected_hash = (expected_hash ^ static_cast<unsigned int>(cell)) * 1099511628211ull;
         }
       }
-      if (results[i].grid_status != DEEP_GRID_DONE ||
+      if (results[i].grid_status != DEEP_GRID_STEP_DONE ||
           results[i].grid_count != int(boundaries.size() - 1) ||
           results[i].grid_hash != expected_hash)
       {
@@ -232,7 +232,7 @@ int main()
     cuda_check(cudaMemcpy(
         results.data(), device_results, sizeof(CellResult) * 24, cudaMemcpyDeviceToHost));
     for (int i = 0; i < 24; ++i) {
-      if (results[i].grid_status != DEEP_GRID_DONE) {
+      if (results[i].grid_status != DEEP_GRID_STEP_DONE) {
         throw std::runtime_error("CUDA clipped grid boundary regression failed");
       }
     }

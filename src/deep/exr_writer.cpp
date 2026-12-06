@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0 */
 
 #include "deep/exr_writer.h"
-#include "deep/publication.h"
+#include "deep/atomic_file_publish.h"
 
 #include <Imath/half.h>
 #include <OpenEXR/ImfChannelList.h>
@@ -32,7 +32,9 @@
 #include <tbb/task_arena.h>
 #include <tbb/task_group.h>
 
-namespace ccl::deep {
+CCL_NAMESPACE_BEGIN
+
+namespace deep {
 namespace {
 constexpr double export_error = 1e-6;
 
@@ -1722,4 +1724,6 @@ void write_deep_exr_rows(const std::filesystem::path &path,
   publication.publish();
 }
 
-}  // namespace ccl::deep
+}  // namespace deep
+
+CCL_NAMESPACE_END

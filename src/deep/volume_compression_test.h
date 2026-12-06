@@ -18,12 +18,12 @@ ccl_device double compression_record_tau(const KernelDeepEvent event,
                                          const KernelDeepDensity span,
                                          const double z)
 {
-  if (deep_event_type(event) == DEEP_SURFACE) {
+  if (deep_event_type(event) == DEEP_EVENT_SURFACE) {
     return z >= event.front ? 1.7976931348623157e308 : 0;
   }
   double u = (z - span.front) / (span.back - span.front);
   u = u < 0 ? 0 : (u > 1 ? 1 : u);
-  if (deep_event_type(event) == DEEP_VOLUME) {
+  if (deep_event_type(event) == DEEP_EVENT_VOLUME) {
     return u * (double(span.optical_depth[0]) + double(span.optical_depth[1]));
   }
   const double b[4] = {
@@ -35,7 +35,7 @@ ccl_device int check_volume_compression(ccl_global KernelDeepEvent *events,
                                         ccl_global KernelDeepDensity *density)
 {
   {
-    const KernelDeepEvent sentinel{deep_event_pack(DEEP_SURFACE, 9), 7, 7, .5f, 0};
+    const KernelDeepEvent sentinel{deep_event_pack(DEEP_EVENT_SURFACE, 9), 7, 7, .5f, 0};
     events[0] = events[1] = sentinel;
     const KernelDeepDensity cell{{.02f, .02f, .02f, .02f}, 1, 2};
     KernelDeepWriteState counted;
@@ -58,7 +58,7 @@ ccl_device int check_volume_compression(ccl_global KernelDeepEvent *events,
     }
     deep_volume_exact(cell, events, density, 1, 8192, &count, 9, &bounded);
     if (!bounded.failed || events[1].front != sentinel.front ||
-        deep_event_type(events[1]) != DEEP_SURFACE)
+        deep_event_type(events[1]) != DEEP_EVENT_SURFACE)
     {
       return 15;  // Assigned range overflow cannot overwrite the next lane.
     }
@@ -68,7 +68,7 @@ ccl_device int check_volume_compression(ccl_global KernelDeepEvent *events,
     bounded.density_limit = 1;
     deep_write_event(events, density, 0, sentinel, nullptr, &bounded);
     deep_write_event(
-        events, density, 1, {deep_event_pack(DEEP_VOLUME_CUBIC, 9), 1, 2, 0, 0}, &cell, &bounded);
+        events, density, 1, {deep_event_pack(DEEP_EVENT_VOLUME_CUBIC, 9), 1, 2, 0, 0}, &cell, &bounded);
     if (bounded.failed || bounded.events != 2 || bounded.companions != 1 ||
         density[0].front != cell.front || density[0].back != cell.back ||
         bounded.written_bytes != 2 * sizeof(KernelDeepEvent) + sizeof(KernelDeepDensity))
@@ -76,15 +76,15 @@ ccl_device int check_volume_compression(ccl_global KernelDeepEvent *events,
       return 17;
     }
     deep_write_event(
-        events, density, 1, {deep_event_pack(DEEP_VOLUME_CUBIC, 9), 3, 4, 0, 0}, &cell, &bounded);
+        events, density, 1, {deep_event_pack(DEEP_EVENT_VOLUME_CUBIC, 9), 3, 4, 0, 0}, &cell, &bounded);
     if (!bounded.failed || bounded.companions != 1) {
       return 18;
     }
     const KernelDeepEvent packed{
-        deep_event_pack(DEEP_VOLUME_CUBIC, int(DEEP_OBJECT_MASK)), 0, 0, 0, 0};
-    if (deep_event_type(packed) != DEEP_VOLUME_CUBIC ||
+        deep_event_pack(DEEP_EVENT_VOLUME_CUBIC, int(DEEP_OBJECT_MASK)), 0, 0, 0, 0};
+    if (deep_event_type(packed) != DEEP_EVENT_VOLUME_CUBIC ||
         deep_event_object(packed) != DEEP_OBJECT_MASK ||
-        deep_event_pack(DEEP_SURFACE, int(DEEP_OBJECT_MASK) + 1) != DEEP_EVENT_KIND_MASK)
+        deep_event_pack(DEEP_EVENT_SURFACE, int(DEEP_OBJECT_MASK) + 1) != DEEP_EVENT_KIND_MASK)
     {
       return 16;
     }
@@ -94,7 +94,7 @@ ccl_device int check_volume_compression(ccl_global KernelDeepEvent *events,
   const double cases[6][4] = {
       {.02, .02, .02, .02}, {0, 0, 0, 2}, {2, 0, 0, 0}, {0, 8, 8, 0}, {8, 0, 0, 8}, {0, 0, 0, 0}};
   {
-    DeepVolumeCompression stream{};
+    KernelDeepVolumeCompression stream{};
     stream.object = 17;
     int count = 0;
     const KernelDeepDensity foreground{{20, 20, 20, 20}, 1, 2};
@@ -107,7 +107,7 @@ ccl_device int check_volume_compression(ccl_global KernelDeepEvent *events,
             DEEP_ERROR_NONE ||
         deep_volume_compression_flush(&stream, 1e-8, events, density, 1, 8192, &count) !=
             DEEP_ERROR_NONE ||
-        count != 2 || !stream.terminated || deep_event_type(events[1]) != DEEP_SURFACE ||
+        count != 2 || !stream.terminated || deep_event_type(events[1]) != DEEP_EVENT_SURFACE ||
         stream.cutoff < 4 || deep_event_object(events[0]) != 17 ||
         deep_event_object(events[1]) != 17)
     {
@@ -119,7 +119,7 @@ ccl_device int check_volume_compression(ccl_global KernelDeepEvent *events,
     {
       int count = 0;
       for (int object = 0; object < 2; ++object) {
-        DeepVolumeCompression stream{};
+        KernelDeepVolumeCompression stream{};
         stream.object = object + 7;
         const int first = count;
         for (int cell = 0; cell < 12; ++cell) {
@@ -179,7 +179,7 @@ ccl_device int check_volume_compression(ccl_global KernelDeepEvent *events,
     for (int test = 0; test < 6; ++test) {
       for (int translated = 0; translated < 2; ++translated) {
         const double start = translated ? 1e8 : 1;
-        DeepVolumeCompression stream{};
+        KernelDeepVolumeCompression stream{};
         int count = 0;
         const KernelDeepDensity cell = {{float(cases[test][0]),
                                          float(cases[test][1]),
@@ -210,7 +210,7 @@ ccl_device int check_volume_compression(ccl_global KernelDeepEvent *events,
           const double z = start + u;
           double tau = 0;
           for (int i = 0; i < count; ++i) {
-            if (deep_event_type(events[i]) != DEEP_VOLUME_CUBIC ||
+            if (deep_event_type(events[i]) != DEEP_EVENT_VOLUME_CUBIC ||
                 !(density[i].back > density[i].front))
             {
               return 3; /* A singleton retains its exact cubic bytes. */
@@ -236,7 +236,7 @@ ccl_device int check_volume_compression(ccl_global KernelDeepEvent *events,
     }
   }
   {
-    DeepVolumeCompression stream{};
+    KernelDeepVolumeCompression stream{};
     stream.object = 17;
     int count = 0;
     for (int i = 0; i < 10; ++i) {
@@ -249,7 +249,7 @@ ccl_device int check_volume_compression(ccl_global KernelDeepEvent *events,
     }
     if (deep_volume_compression_flush(&stream, 1e-8, events, density, 1, 8192, &count) !=
             DEEP_ERROR_NONE ||
-        count != 1 || deep_event_type(events[0]) != DEEP_VOLUME ||
+        count != 1 || deep_event_type(events[0]) != DEEP_EVENT_VOLUME ||
         deep_event_object(events[0]) != 17)
     {
       return 12;
@@ -258,7 +258,7 @@ ccl_device int check_volume_compression(ccl_global KernelDeepEvent *events,
   {
     /* Capture fallback: separated cells (no compression) into two slots merge
      * instead of failing; total optical depth is kept. Same code on CUDA. */
-    DeepVolumeCompression stream{};
+    KernelDeepVolumeCompression stream{};
     stream.object = 17;
     KernelDeepWriteState write;
     write.fallback = true;
@@ -279,7 +279,7 @@ ccl_device int check_volume_compression(ccl_global KernelDeepEvent *events,
     }
     double tau = 0;
     for (int i = 0; i < count; ++i) {
-      tau += deep_event_type(events[i]) == DEEP_VOLUME ?
+      tau += deep_event_type(events[i]) == DEEP_EVENT_VOLUME ?
                  double(density[i].optical_depth[0]) + double(density[i].optical_depth[1]) :
                  (double(density[i].optical_depth[0]) + double(density[i].optical_depth[1]) +
                   double(density[i].optical_depth[2]) + double(density[i].optical_depth[3])) /

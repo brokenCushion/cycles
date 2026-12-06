@@ -7,7 +7,9 @@
 #include <sstream>
 #include <string>
 
-namespace ccl::deep {
+CCL_NAMESPACE_BEGIN
+
+namespace deep {
 /* OSO metadata, captured from the very bytes loaded into OSL. Public group
  * queries do not expose trace operations or bound the GPU closure arena.
  * Count every possible allocation; reject closure-building loops rather than
@@ -82,4 +84,6 @@ inline OSLFeatures osl_features(const std::string &bytecode)
   }
   return result;
 }
-}  // namespace ccl::deep
+}  // namespace deep
+
+CCL_NAMESPACE_END

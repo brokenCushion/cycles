@@ -25,6 +25,19 @@
 #include <stdexcept>
 #include <vector>
 
+using ccl::DEEP_ERROR_NONE;
+using ccl::DEEP_ERROR_STATE;
+using ccl::DEEP_FALLBACK_GRID_EXTENDED;
+using ccl::DEEP_MAX_MEDIA;
+using ccl::DEEP_MAX_VOLUME_EVENTS;
+using ccl::DEEP_STATUS_COMPLETE;
+using ccl::DEEP_STATUS_FAILED;
+using ccl::KernelDeepDensity;
+using ccl::KernelDeepEvent;
+using ccl::KernelDeepVolumeCompression;
+using ccl::KernelDeepWriteState;
+using ccl::deep_event_object;
+
 template<typename BuildT> static void test_empty_tiles(const int precision)
 {
   auto source = openvdb::FloatGrid::create(0);
@@ -56,7 +69,7 @@ template<typename BuildT> static void test_empty_tiles(const int precision)
                                                       512,
                                                       0,
                                                       512);
-    if (result.status != DEEP_COMPLETE || !result.count) {
+    if (result.status != DEEP_STATUS_COMPLETE || !result.count) {
       throw std::runtime_error("Empty-tile skip failed in bounded traversal");
     }
     double tau = 0;
@@ -120,8 +133,8 @@ static void test_long_ray()
                                                        nullptr,
                                                        -1,
                                                        &write);
-  if (baseline.status != DEEP_COMPLETE || baseline.count != cells ||
-      continued.status != DEEP_COMPLETE || continued.count != cells ||
+  if (baseline.status != DEEP_STATUS_COMPLETE || baseline.count != cells ||
+      continued.status != DEEP_STATUS_COMPLETE || continued.count != cells ||
       write.fallbacks != DEEP_FALLBACK_GRID_EXTENDED ||
       std::memcmp(expected_events.data(), events.data(), cells * sizeof(KernelDeepEvent)) ||
       std::memcmp(expected_density.data(), density.data(), cells * sizeof(KernelDeepDensity)))
@@ -155,7 +168,7 @@ static void test_half_precision()
     const double origin[3] = {x + .1, y + .2, z + .3};
     const double direction[3] = {.7, .6, .5};
     const double length = std::sqrt(1.1);
-    const ccl::DeepGridSegment<double> segment{{x, y, z}, 0, 1};
+    const ccl::KernelDeepGridSegment<double> segment{{x, y, z}, 0, 1};
     KernelDeepDensity result{};
     if (ccl::deep_volume_grid_cell(accessor, origin, direction, segment, .02, length, &result) !=
         DEEP_ERROR_NONE)
@@ -248,15 +261,15 @@ int main(int argc, char **argv)
       }
       const double length = std::sqrt(direction[0] * direction[0] + direction[1] * direction[1] +
                                       direction[2] * direction[2]);
-      ccl::DeepGridCursor<double> cursor{};
+      ccl::KernelDeepGridCursor<double> cursor{};
       if (!ccl::deep_grid_begin(&cursor, origin, direction, 0.0, 1.0, 16384)) {
         throw std::runtime_error("Grid cursor initialization failed");
       }
       double actual_tau = 0;
       size_t visited_cells = 0;
-      ccl::DeepGridSegment<double> segment{};
-      ccl::DeepGridStep status;
-      while ((status = ccl::deep_grid_next(&cursor, &segment)) == ccl::DEEP_GRID_SEGMENT) {
+      ccl::KernelDeepGridSegment<double> segment{};
+      ccl::KernelDeepGridStep status;
+      while ((status = ccl::deep_grid_next(&cursor, &segment)) == ccl::DEEP_GRID_STEP_SEGMENT) {
         KernelDeepDensity coefficients{};
         if (ccl::deep_volume_grid_cell(
                 accessor, origin, direction, segment, .02, length, &coefficients) !=
@@ -270,7 +283,7 @@ int main(int argc, char **argv)
         ++visited_cells;
       }
       total_cells += visited_cells;
-      if (status != ccl::DEEP_GRID_DONE) {
+      if (status != ccl::DEEP_GRID_STEP_DONE) {
         throw std::runtime_error("Native traversal did not complete");
       }
       const auto captured = ccl::deep_volume_grid_capture(accessor,
@@ -292,11 +305,11 @@ int main(int argc, char **argv)
                                                           DEEP_MAX_MEDIA,
                                                           nullptr,
                                                           ray + 7);
-      if (captured.status != DEEP_COMPLETE) {
+      if (captured.status != DEEP_STATUS_COMPLETE) {
         throw std::runtime_error("Native cell capture failed");
       }
       if (ray == 0) {
-        DeepVolumeCompression wrong_object{};
+        KernelDeepVolumeCompression wrong_object{};
         wrong_object.object = ray + 8;
         const auto rejected = ccl::deep_volume_grid_capture(accessor,
                                                             origin,
@@ -317,7 +330,7 @@ int main(int argc, char **argv)
                                                             DEEP_MAX_MEDIA,
                                                             &wrong_object,
                                                             ray + 7);
-        if (rejected.status != DEEP_FAILED || rejected.error != DEEP_ERROR_STATE) {
+        if (rejected.status != DEEP_STATUS_FAILED || rejected.error != DEEP_ERROR_STATE) {
           throw std::runtime_error("Compression accepted a different object's stream");
         }
       }
@@ -391,7 +404,7 @@ int main(int argc, char **argv)
         {
           throw std::runtime_error("Count pass differs from compressed asset capture");
         }
-        if (reduced.status != DEEP_COMPLETE || reduced.count > captured.count) {
+        if (reduced.status != DEEP_STATUS_COMPLETE || reduced.count > captured.count) {
           throw std::runtime_error("Compressed asset capture failed: " +
                                    std::to_string(reduced.error));
         }

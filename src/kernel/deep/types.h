@@ -3,14 +3,17 @@
  * SPDX-License-Identifier: Apache-2.0 */
 
 #pragma once
+
+CCL_NAMESPACE_BEGIN
+
 /* Plain data shared by kernels, host capture and spill storage. No allocations,
  * pointers, STL or backend-specific types. One lane owns its metadata and events. */
 enum KernelDeepStatus : unsigned int {
-  DEEP_EMPTY = 0,
-  DEEP_ACTIVE,
-  DEEP_COMPLETE,
-  DEEP_SKIPPED,
-  DEEP_FAILED,
+  DEEP_STATUS_EMPTY = 0,
+  DEEP_STATUS_ACTIVE,
+  DEEP_STATUS_COMPLETE,
+  DEEP_STATUS_SKIPPED,
+  DEEP_STATUS_FAILED,
 };
 enum KernelDeepError : unsigned int {
   DEEP_ERROR_NONE = 0,
@@ -28,7 +31,7 @@ enum KernelDeepError : unsigned int {
   DEEP_ERROR_MEDIA_CAPACITY,
   DEEP_ERROR_DIAGNOSTIC_CAPACITY,
 };
-enum KernelDeepEventKind : unsigned int { DEEP_SURFACE = 0, DEEP_VOLUME, DEEP_VOLUME_CUBIC };
+enum KernelDeepEventKind : unsigned int { DEEP_EVENT_SURFACE = 0, DEEP_EVENT_VOLUME, DEEP_EVENT_VOLUME_CUBIC };
 constexpr unsigned int DEEP_MAX_EVENTS = 64;
 constexpr unsigned int DEEP_DEFAULT_VOLUME_EVENTS = 4096;
 constexpr unsigned int DEEP_MAX_VOLUME_EVENTS = 8192;
@@ -84,7 +87,7 @@ DEEP_INLINE bool deep_object_count_valid(const unsigned long long count)
 DEEP_INLINE unsigned int deep_event_pack(const KernelDeepEventKind type, const int object = -1)
 {
   /* Reserved type 3 makes invalid input fail capture validation explicitly. */
-  return (unsigned(type) > unsigned(DEEP_VOLUME_CUBIC) || object < -1 ||
+  return (unsigned(type) > unsigned(DEEP_EVENT_VOLUME_CUBIC) || object < -1 ||
           (object >= 0 && unsigned(object) > DEEP_OBJECT_MASK)) ?
              DEEP_EVENT_KIND_MASK :
              unsigned(type) | ((unsigned(object) & DEEP_OBJECT_MASK) << 2);
@@ -98,10 +101,10 @@ DEEP_INLINE unsigned int deep_event_object(const KernelDeepEvent &event)
   return event.kind >> 2;
 }
 #undef DEEP_INLINE
-static_assert(DEEP_VOLUME_CUBIC < 4 && DEEP_OBJECT_MASK == 0x3fffffffu,
+static_assert(DEEP_EVENT_VOLUME_CUBIC < 4 && DEEP_OBJECT_MASK == 0x3fffffffu,
               "Deep event uses two kind bits and thirty object bits");
 #ifndef __KERNEL_GPU__
-static_assert(deep_event_pack(DEEP_VOLUME_CUBIC, int(DEEP_OBJECT_MASK)) == 0xfffffffeu,
+static_assert(deep_event_pack(DEEP_EVENT_VOLUME_CUBIC, int(DEEP_OBJECT_MASK)) == 0xfffffffeu,
               "Deep object packing preserves all thirty bits");
 #endif
 /* Optional companion buffer for native grid cells, indexed like events.
@@ -150,7 +153,7 @@ static_assert(sizeof(KernelDeepResult) == 12, "Deep result layout");
 static_assert(sizeof(KernelDeepRecord) == 32, "Deep metadata layout");
 static_assert(sizeof(KernelDeepMedium) == 8, "Deep medium layout");
 static_assert(DEEP_MAX_VOLUME_EVENTS < (1u << 15), "Deep write counters fit fifteen bits");
-struct DeepVolumeCompression {
+struct KernelDeepVolumeCompression {
   double anchor, last, anchor_tau, tau, lower, upper, roundoff, cutoff;
   double prefix_error, anchor_error;
   KernelDeepDensity singleton;
@@ -174,7 +177,9 @@ struct KernelDeepWriteState {
   float tail_merge_rate = -1.0f; /* first extinction rate of an active tail run */
   bool count_only = false, compact_density = false, failed = false;
   /* Merge/coarsen instead of failing at capacity (camera capture entry points
-   * only); volume_companions: DEEP_VOLUME events carry a density companion. */
+   * only); volume_companions: DEEP_EVENT_VOLUME events carry a density companion. */
   bool fallback = false, volume_companions = false;
   bool defer_merge = false; /* exact flat GPU payload, merged during readback */
 };
+
+CCL_NAMESPACE_END

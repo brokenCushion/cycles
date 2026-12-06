@@ -7,7 +7,9 @@
 #include <cstdint>
 #include <vector>
 
-namespace ccl::deep {
+CCL_NAMESPACE_BEGIN
+
+namespace deep {
 
 struct SurfaceEvent {
   double depth;
@@ -50,4 +52,6 @@ struct SurfaceSample {
  * understandable oracle, not a production memory/performance implementation. */
 std::vector<SurfaceSample> reconstruct(const PixelLedger &pixel, bool ids = false);
 
-}  // namespace ccl::deep
+}  // namespace deep
+
+CCL_NAMESPACE_END

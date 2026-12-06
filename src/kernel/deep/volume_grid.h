@@ -82,7 +82,7 @@ ccl_device KernelDeepError deep_volume_constant(const double front,
       events,
       density,
       *count * stride,
-      {deep_event_pack(DEEP_VOLUME, object), float(front), float(back), 0, float(tau)},
+      {deep_event_pack(DEEP_EVENT_VOLUME, object), float(front), float(back), 0, float(tau)},
       &companion,
       write);
   ++*count;
@@ -107,7 +107,7 @@ ccl_device KernelDeepError deep_volume_exact(const KernelDeepDensity cell,
       events,
       density,
       *count * stride,
-      {deep_event_pack(DEEP_VOLUME_CUBIC, object), float(cell.front), float(cell.back), 0, 0},
+      {deep_event_pack(DEEP_EVENT_VOLUME_CUBIC, object), float(cell.front), float(cell.back), 0, 0},
       &cell,
       write);
   ++*count;
@@ -115,7 +115,7 @@ ccl_device KernelDeepError deep_volume_exact(const KernelDeepDensity cell,
 }
 
 ccl_device KernelDeepError
-deep_volume_compression_flush(ccl_private DeepVolumeCompression *stream,
+deep_volume_compression_flush(ccl_private KernelDeepVolumeCompression *stream,
                               const double rounding_allowance,
                               ccl_global KernelDeepEvent *events,
                               ccl_global KernelDeepDensity *density,
@@ -148,7 +148,7 @@ deep_volume_compression_flush(ccl_private DeepVolumeCompression *stream,
 }
 
 ccl_device KernelDeepError
-deep_volume_compression_cell(ccl_private DeepVolumeCompression *stream,
+deep_volume_compression_cell(ccl_private KernelDeepVolumeCompression *stream,
                              const KernelDeepDensity cell,
                              const double allowance,
                              const double rounding_allowance,
@@ -187,7 +187,7 @@ deep_volume_compression_cell(ccl_private DeepVolumeCompression *stream,
     deep_write_event(events,
                      density,
                      *count * stride,
-                     {deep_event_pack(DEEP_SURFACE, stream->object), z, z, 1, 0},
+                     {deep_event_pack(DEEP_EVENT_SURFACE, stream->object), z, z, 1, 0},
                      nullptr,
                      write);
     ++*count;
@@ -195,7 +195,7 @@ deep_volume_compression_cell(ccl_private DeepVolumeCompression *stream,
     stream->terminated = true;
     return DEEP_ERROR_NONE;
   }
-  const DeepCubicDensity<double> original = {{double(cell.optical_depth[0]),
+  const KernelDeepCubicDensity<double> original = {{double(cell.optical_depth[0]),
                                               double(cell.optical_depth[1]),
                                               double(cell.optical_depth[2]),
                                               double(cell.optical_depth[3])}};
@@ -260,7 +260,7 @@ ccl_device KernelDeepError
 deep_volume_grid_cell(const ccl_private nanovdb::CachedReadAccessor<BuildT> &accessor,
                       const ccl_private double *origin,
                       const ccl_private double *direction,
-                      const DeepGridSegment<double> segment,
+                      const KernelDeepGridSegment<double> segment,
                       const double extinction_scale,
                       const double physical_length_per_t,
                       ccl_private KernelDeepDensity *output)
@@ -345,7 +345,7 @@ deep_volume_grid_capture(const ccl_private nanovdb::CachedReadAccessor<BuildT> &
                          const int traversal_limit,
                          const double eps_ray = 0,
                          const int volume_objects = DEEP_MAX_MEDIA,
-                         ccl_private DeepVolumeCompression *object_stream = nullptr,
+                         ccl_private KernelDeepVolumeCompression *object_stream = nullptr,
                          const int object = -1,
                          ccl_private KernelDeepWriteState *write = nullptr)
 {
@@ -353,26 +353,26 @@ deep_volume_grid_capture(const ccl_private nanovdb::CachedReadAccessor<BuildT> &
       first < 0 || first > capacity ||
       !(depth_per_t > 0 && physical_length_per_t > 0 && extinction_scale >= 0))
   {
-    return {DEEP_FAILED, 0, DEEP_ERROR_STATE};
+    return {DEEP_STATUS_FAILED, 0, DEEP_ERROR_STATE};
   }
-  DeepGridCursor<double> cursor{};
+  KernelDeepGridCursor<double> cursor{};
   if (!deep_grid_begin(&cursor, origin, direction, start, end, traversal_limit)) {
-    return {DEEP_FAILED, 0, DEEP_ERROR_PROGRESS};
+    return {DEEP_STATUS_FAILED, 0, DEEP_ERROR_PROGRESS};
   }
   int count = first;
-  DeepVolumeCompression local_stream{};
+  KernelDeepVolumeCompression local_stream{};
   local_stream.object = object;
   if (object_stream && object_stream->object != object) {
-    return {DEEP_FAILED, 0, DEEP_ERROR_STATE};
+    return {DEEP_STATUS_FAILED, 0, DEEP_ERROR_STATE};
   }
-  DeepVolumeCompression &compressed = object_stream ? *object_stream : local_stream;
+  KernelDeepVolumeCompression &compressed = object_stream ? *object_stream : local_stream;
   if (eps_ray > 0 && !(volume_objects >= 1 && volume_objects <= DEEP_MAX_MEDIA)) {
-    return {DEEP_FAILED, 0, DEEP_ERROR_STATE};
+    return {DEEP_STATUS_FAILED, 0, DEEP_ERROR_STATE};
   }
   const double eps_object = .75 * eps_ray / volume_objects;
   const double eps_record = .25 * eps_ray / capacity;
-  DeepGridSegment<double> segment{};
-  DeepGridStep step;
+  KernelDeepGridSegment<double> segment{};
+  KernelDeepGridStep step;
   int chunks_left = 63;
   while (true) {
     if (cursor.current < cursor.end) {
@@ -402,25 +402,25 @@ deep_volume_grid_capture(const ccl_private nanovdb::CachedReadAccessor<BuildT> &
               const auto error = deep_volume_compression_flush(
                   &compressed, eps_record, events, density, stride, capacity, &count, write);
               if (error != DEEP_ERROR_NONE) {
-                return {DEEP_FAILED, 0, error};
+                return {DEEP_STATUS_FAILED, 0, error};
               }
             }
-            return {DEEP_COMPLETE, unsigned(count), DEEP_ERROR_NONE};
+            return {DEEP_STATUS_COMPLETE, unsigned(count), DEEP_ERROR_NONE};
           }
           const int remaining = deep_volume_grid_remaining(
               cursor.remaining - 1, traversal_limit, &chunks_left, write);
           if (!remaining) {
-            return {DEEP_FAILED, 0, DEEP_ERROR_GRID_STEPS};
+            return {DEEP_STATUS_FAILED, 0, DEEP_ERROR_GRID_STEPS};
           }
           if (!deep_grid_begin(&cursor, origin, direction, exit, end, remaining)) {
-            return {DEEP_FAILED, 0, DEEP_ERROR_PROGRESS};
+            return {DEEP_STATUS_FAILED, 0, DEEP_ERROR_PROGRESS};
           }
           continue;
         }
       }
     }
     step = deep_grid_next(&cursor, &segment);
-    if (step != DEEP_GRID_SEGMENT) {
+    if (step != DEEP_GRID_STEP_SEGMENT) {
       break;
     }
     KernelDeepDensity coefficients{};
@@ -432,7 +432,7 @@ deep_volume_grid_capture(const ccl_private nanovdb::CachedReadAccessor<BuildT> &
                                                         physical_length_per_t,
                                                         &coefficients);
     if (error != DEEP_ERROR_NONE) {
-      return {DEEP_FAILED, 0, error};
+      return {DEEP_STATUS_FAILED, 0, error};
     }
     bool occupied = false;
     for (int i = 0; i < 4; ++i) {
@@ -445,13 +445,13 @@ deep_volume_grid_capture(const ccl_private nanovdb::CachedReadAccessor<BuildT> &
       const KernelDeepError reserved = deep_event_reserve(
           events, density, stride, capacity, &count, write);
       if (reserved != DEEP_ERROR_NONE) {
-        return {DEEP_FAILED, 0, reserved};
+        return {DEEP_STATUS_FAILED, 0, reserved};
       }
     }
     const double a = depth_origin + segment.front * depth_per_t;
     const double b = depth_origin + segment.back * depth_per_t;
     if (!(a > 0 && b <= 3.4028234663852886e38 && b > a)) {
-      return {DEEP_FAILED, 0, DEEP_ERROR_DEPTH};
+      return {DEEP_STATUS_FAILED, 0, DEEP_ERROR_DEPTH};
     }
     coefficients.front = a;
     coefficients.back = b;
@@ -467,32 +467,32 @@ deep_volume_grid_capture(const ccl_private nanovdb::CachedReadAccessor<BuildT> &
                                                       &count,
                                                       write);
       if (error != DEEP_ERROR_NONE) {
-        return {DEEP_FAILED, 0, error};
+        return {DEEP_STATUS_FAILED, 0, error};
       }
       if (compressed.terminated) {
-        return {DEEP_COMPLETE, unsigned(count), DEEP_ERROR_NONE};
+        return {DEEP_STATUS_COMPLETE, unsigned(count), DEEP_ERROR_NONE};
       }
       continue;
     }
     deep_write_event(events,
                      density,
                      count * stride,
-                     {deep_event_pack(DEEP_VOLUME_CUBIC, object), float(a), float(b), 0, 0},
+                     {deep_event_pack(DEEP_EVENT_VOLUME_CUBIC, object), float(a), float(b), 0, 0},
                      &coefficients,
                      write);
     ++count;
   }
-  if (step != DEEP_GRID_DONE) {
-    return {DEEP_FAILED, 0, step == DEEP_GRID_LIMIT ? DEEP_ERROR_GRID_STEPS : DEEP_ERROR_PROGRESS};
+  if (step != DEEP_GRID_STEP_DONE) {
+    return {DEEP_STATUS_FAILED, 0, step == DEEP_GRID_STEP_LIMIT ? DEEP_ERROR_GRID_STEPS : DEEP_ERROR_PROGRESS};
   }
   if (eps_ray > 0) {
     const auto error = deep_volume_compression_flush(
         &compressed, eps_record, events, density, stride, capacity, &count, write);
     if (error != DEEP_ERROR_NONE) {
-      return {DEEP_FAILED, 0, error};
+      return {DEEP_STATUS_FAILED, 0, error};
     }
   }
-  return {DEEP_COMPLETE, unsigned(count), DEEP_ERROR_NONE};
+  return {DEEP_STATUS_COMPLETE, unsigned(count), DEEP_ERROR_NONE};
 }
 #endif
 

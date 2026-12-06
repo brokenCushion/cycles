@@ -13,6 +13,13 @@
 
 CCL_NAMESPACE_BEGIN
 
+enum class DeepVolumeShaderEvaluation {
+  Automatic,
+  Requested,
+  AutomaticallyActive,
+  RequestedActive,
+};
+
 /* Rendering settings only. Output paths and compression belong to the host driver. */
 struct DeepSettings {
   bool enabled = false;
@@ -20,9 +27,9 @@ struct DeepSettings {
   bool volume = false;
   /* Derived by scene preflight; not a host-facing rendering mode. */
   bool volume_grid = false;
-  bool volume_shader_eval = false; /* Explicit SVM opt-in; OSL volumes select it automatically. */
-  float volume_step = 0;           /* World units; 0 requires a grid-derived step. */
-  bool volume_shader_evaluation = false; /* Derived, affects only deep capture. */
+  /* Keep the explicit request when preflight resolves a render's active mode. */
+  DeepVolumeShaderEvaluation volume_shader_evaluation = DeepVolumeShaderEvaluation::Automatic;
+  float volume_step = 0; /* World units; 0 requires a grid-derived step. */
 #ifdef WITH_CYCLES_DEEP_VALIDATION
   bool volume_shader_fixed_step = false; /* Diagnostic reference only. */
 #endif
@@ -45,6 +52,35 @@ struct DeepSettings {
    * curve simplification and HALF alpha, all within the existing error
    * bound. False writes the exact files. */
   bool compact = false;
+
+  void request_volume_shader_evaluation(const bool requested)
+  {
+    volume_shader_evaluation = requested ? DeepVolumeShaderEvaluation::Requested :
+                                           DeepVolumeShaderEvaluation::Automatic;
+  }
+
+  bool volume_shader_evaluation_requested() const
+  {
+    return volume_shader_evaluation == DeepVolumeShaderEvaluation::Requested ||
+           volume_shader_evaluation == DeepVolumeShaderEvaluation::RequestedActive;
+  }
+
+  bool uses_volume_shader_evaluation() const
+  {
+    return volume_shader_evaluation == DeepVolumeShaderEvaluation::AutomaticallyActive ||
+           volume_shader_evaluation == DeepVolumeShaderEvaluation::RequestedActive;
+  }
+
+  void resolve_volume_shader_evaluation(const bool active)
+  {
+    if (!active) {
+      request_volume_shader_evaluation(volume_shader_evaluation_requested());
+      return;
+    }
+    volume_shader_evaluation = volume_shader_evaluation_requested() ?
+                                   DeepVolumeShaderEvaluation::RequestedActive :
+                                   DeepVolumeShaderEvaluation::AutomaticallyActive;
+  }
 };
 
 class Scene;

@@ -2,7 +2,7 @@
  *
  * SPDX-License-Identifier: Apache-2.0 */
 
-#include "deep/publication.h"
+#include "deep/atomic_file_publish.h"
 #include <random>
 #include <stdexcept>
 #ifdef _WIN32
@@ -11,7 +11,9 @@
 #  endif
 #  include <windows.h>
 #endif
-namespace ccl::deep {
+CCL_NAMESPACE_BEGIN
+
+namespace deep {
 AtomicOutput::AtomicOutput(const std::filesystem::path &destination) : destination_(destination)
 {
   std::random_device random;
@@ -45,4 +47,6 @@ void AtomicOutput::publish()
   std::filesystem::rename(temporary_, destination_);
 #endif
 }
-}  // namespace ccl::deep
+}  // namespace deep
+
+CCL_NAMESPACE_END

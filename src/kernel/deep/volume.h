@@ -79,7 +79,7 @@ ccl_device KernelDeepResult deep_volume_shader(KernelGlobals kg,
                                                const int capacity,
                                                int count,
                                                const double eps_ray,
-                                               ccl_private DeepVolumeCompression *stream,
+                                               ccl_private KernelDeepVolumeCompression *stream,
                                                ccl_private KernelDeepWriteState *write)
 {
 #  if defined(WITH_NANOVDB) && (!defined(__KERNEL_GPU__) || defined(__KERNEL_CUDA__))
@@ -99,7 +99,7 @@ ccl_device KernelDeepResult deep_volume_shader(KernelGlobals kg,
     }
   }
   if (!(valid && dt > 0 && required <= 16384)) {
-    return {DEEP_FAILED, 0, DEEP_ERROR_GRID_STEPS};
+    return {DEEP_STATUS_FAILED, 0, DEEP_ERROR_GRID_STEPS};
   }
   const float4 camera_z = deep_camera_depth_row(
       kernel_data.cam, kernel_data_array(camera_motion), ray.time, ray.P, ray.D);
@@ -116,7 +116,7 @@ ccl_device KernelDeepResult deep_volume_shader(KernelGlobals kg,
   const double stepping = double(__int_as_float(kernel_data.pad2));
   const int objects = kernel_data.film.pad1;
   if (!(stepping > 0 && objects > 0 && objects <= DEEP_MAX_MEDIA)) {
-    return {DEEP_FAILED, 0, DEEP_ERROR_STATE};
+    return {DEEP_STATUS_FAILED, 0, DEEP_ERROR_STATE};
   }
   const double local_allowance = .5 * stepping / objects;
   const double per_record_allowance = local_allowance / capacity;
@@ -124,13 +124,13 @@ ccl_device KernelDeepResult deep_volume_shader(KernelGlobals kg,
     const double front = start + double(i) * dt;
     const double back = i + 1 == int(required) ? end : start + double(i + 1) * dt;
     if (!(back > front && back <= end)) {
-      return {DEEP_FAILED, 0, DEEP_ERROR_PROGRESS};
+      return {DEEP_STATUS_FAILED, 0, DEEP_ERROR_PROGRESS};
     }
     float middle = 0;
     auto error = deep_shader_sigma_checked(
         kg, state, ray, entry, (front + back) * .5, write, &middle);
     if (error != DEEP_ERROR_NONE) {
-      return {DEEP_FAILED, 0, error};
+      return {DEEP_STATUS_FAILED, 0, error};
     }
     if (kernel_data.pad3 == 1) { /* Diagnostic fixed-step comparison/reference. */
       if (middle == 0) {
@@ -148,7 +148,7 @@ ccl_device KernelDeepResult deep_volume_shader(KernelGlobals kg,
                                    entry.object,
                                    write);
       if (error != DEEP_ERROR_NONE) {
-        return {DEEP_FAILED, 0, error};
+        return {DEEP_STATUS_FAILED, 0, error};
       }
       continue;
     }
@@ -163,7 +163,7 @@ ccl_device KernelDeepResult deep_volume_shader(KernelGlobals kg,
     while (true) {
       const double mid = (interval.front + interval.back) * .5;
       if (!(mid > interval.front && interval.back > mid)) {
-        return {DEEP_FAILED, 0, DEEP_ERROR_PROGRESS};
+        return {DEEP_STATUS_FAILED, 0, DEEP_ERROR_PROGRESS};
       }
       float left = 0, right = 0;
       error = deep_shader_sigma_checked(
@@ -173,7 +173,7 @@ ccl_device KernelDeepResult deep_volume_shader(KernelGlobals kg,
             kg, state, ray, entry, (mid + interval.back) * .5, write, &right);
       }
       if (error != DEEP_ERROR_NONE) {
-        return {DEEP_FAILED, 0, error};
+        return {DEEP_STATUS_FAILED, 0, error};
       }
       const double length = (interval.back - interval.front) * physical_length;
       const double tau = .5 * length * (double(left) + double(right));
@@ -214,7 +214,7 @@ ccl_device KernelDeepResult deep_volume_shader(KernelGlobals kg,
               entry.object,
               write);
           if (error != DEEP_ERROR_NONE) {
-            return {DEEP_FAILED, 0, error};
+            return {DEEP_STATUS_FAILED, 0, error};
           }
         }
         stream->tau += tau;
@@ -226,16 +226,16 @@ ccl_device KernelDeepResult deep_volume_shader(KernelGlobals kg,
       }
       else {
         if (interval.level == 24 || size == 24) {
-          return {DEEP_FAILED, 0, DEEP_ERROR_GRID_STEPS};
+          return {DEEP_STATUS_FAILED, 0, DEEP_ERROR_GRID_STEPS};
         }
         pending[size++] = {mid, interval.back, right, interval.level + 1};
         interval = {interval.front, mid, left, interval.level + 1};
       }
     }
   }
-  return {DEEP_COMPLETE, unsigned(count), DEEP_ERROR_NONE};
+  return {DEEP_STATUS_COMPLETE, unsigned(count), DEEP_ERROR_NONE};
 #  else
-  return {DEEP_FAILED, 0, DEEP_ERROR_STATE};
+  return {DEEP_STATUS_FAILED, 0, DEEP_ERROR_STATE};
 #  endif
 }
 
@@ -253,7 +253,7 @@ ccl_device KernelDeepResult deep_volume_interval(KernelGlobals kg,
                                                  const int capacity,
                                                  int count,
                                                  const double eps_ray,
-                                                 ccl_private DeepVolumeCompression *object_stream,
+                                                 ccl_private KernelDeepVolumeCompression *object_stream,
                                                  ccl_private KernelDeepWriteState *write = nullptr)
 {
   const VolumeStack entry = {sd->object, sd->shader};
@@ -279,7 +279,7 @@ ccl_device KernelDeepResult deep_volume_interval(KernelGlobals kg,
   /* A zero multiplier may eliminate the density attribute during native shader
    * compilation. It contributes no extinction and needs no voxel lookup. */
   if (grid_scale == 0) {
-    return {DEEP_COMPLETE, unsigned(count), DEEP_ERROR_NONE};
+    return {DEEP_STATUS_COMPLETE, unsigned(count), DEEP_ERROR_NONE};
   }
   shader_setup_from_volume(sd, &ray, object);
   /* Native closures multiply density by the object-space volume scale (1 for
@@ -304,7 +304,7 @@ ccl_device KernelDeepResult deep_volume_interval(KernelGlobals kg,
                                                          eps_ray,
                                                          object_stream,
                                                          write);
-    if (captured.status != DEEP_COMPLETE) {
+    if (captured.status != DEEP_STATUS_COMPLETE) {
       return captured;
     }
     count = int(captured.count);
@@ -325,20 +325,20 @@ ccl_device KernelDeepResult deep_volume_interval(KernelGlobals kg,
           PATH_RAY_VISIBILITY_CAMERA,
           INTEGRATOR_STATE(state, path, flag) | PATH_RAY_EXTINCTION);
       if (sd->runtime_flag & SR_CACHE_MISS) {
-        return {DEEP_FAILED, 0, DEEP_ERROR_CACHE_MISS};
+        return {DEEP_STATUS_FAILED, 0, DEEP_ERROR_CACHE_MISS};
       }
       sigma = spectrum_to_rgb((sd->runtime_flag & SR_EXTINCTION) ?
                                   sd->closure_transparent_extinction :
                                   zero_spectrum());
     }
     if (!isfinite(sigma.x) || sigma.x < 0 || sigma.x != sigma.y || sigma.x != sigma.z) {
-      return {DEEP_FAILED, 0, DEEP_ERROR_EXTINCTION};
+      return {DEEP_STATUS_FAILED, 0, DEEP_ERROR_EXTINCTION};
     }
     if (sigma.x > 0) {
       const KernelDeepError reserved = deep_event_reserve(
           events, density, stride, capacity, &count, write);
       if (reserved != DEEP_ERROR_NONE) {
-        return {DEEP_FAILED, 0, reserved};
+        return {DEEP_STATUS_FAILED, 0, reserved};
       }
       const float4 camera_z = deep_camera_depth_row(
           kernel_data.cam, kernel_data_array(camera_motion), ray.time, ray.P, ray.D);
@@ -360,12 +360,12 @@ ccl_device KernelDeepResult deep_volume_interval(KernelGlobals kg,
           deep_write_event(events,
                            density,
                            count * stride,
-                           {deep_event_pack(DEEP_SURFACE, object), z, z, 1, 0},
+                           {deep_event_pack(DEEP_EVENT_SURFACE, object), z, z, 1, 0},
                            nullptr,
                            write);
           object_stream->terminated = true;
           object_stream->cutoff = double(z);
-          return {DEEP_COMPLETE, unsigned(count + 1), DEEP_ERROR_NONE};
+          return {DEEP_STATUS_COMPLETE, unsigned(count + 1), DEEP_ERROR_NONE};
         }
         const double tau = double(sigma.x) * (end - start) * double(len(ray.D));
         const auto error = deep_volume_constant(depth_origin + start * depth_per_t,
@@ -382,19 +382,19 @@ ccl_device KernelDeepResult deep_volume_interval(KernelGlobals kg,
         object_stream->tau += tau;
         object_stream->prefix_error += 64 * 2.2204460492503131e-16 *
                                        (1 + object_stream->tau + tau);
-        return error == DEEP_ERROR_NONE ? KernelDeepResult{DEEP_COMPLETE, unsigned(count), error} :
-                                          KernelDeepResult{DEEP_FAILED, 0, error};
+        return error == DEEP_ERROR_NONE ? KernelDeepResult{DEEP_STATUS_COMPLETE, unsigned(count), error} :
+                                          KernelDeepResult{DEEP_STATUS_FAILED, 0, error};
       }
 #  endif
       const float front = float(depth_origin + start * depth_per_t);
       const float rear = float(depth_origin + end * depth_per_t);
       if (!(rear > front) || !(front > 0)) {
-        return {DEEP_FAILED, 0, DEEP_ERROR_DEPTH};
+        return {DEEP_STATUS_FAILED, 0, DEEP_ERROR_DEPTH};
       }
       deep_write_event(events,
                        density,
                        count * stride,
-                       {deep_event_pack(DEEP_VOLUME, object),
+                       {deep_event_pack(DEEP_EVENT_VOLUME, object),
                         front,
                         rear,
                         0,
@@ -404,7 +404,7 @@ ccl_device KernelDeepResult deep_volume_interval(KernelGlobals kg,
       ++count;
     }
   }
-  return {DEEP_COMPLETE, unsigned(count), DEEP_ERROR_NONE};
+  return {DEEP_STATUS_COMPLETE, unsigned(count), DEEP_ERROR_NONE};
 }
 
 ccl_device_inline void deep_volume_candidate(KernelGlobals kg,
@@ -704,7 +704,7 @@ ccl_device KernelDeepResult deep_volume_object(KernelGlobals kg,
   }
   const int first = kernel_data_fetch(object_prim_offset, object);
   const int size = kernel_data_fetch(objects, object).numprims;
-  DeepVolumeCompression object_stream{};
+  KernelDeepVolumeCompression object_stream{};
   object_stream.object = object;
   const int shader = sd->shader;
   double cursor = clip_start, start = initially_inside ? clip_start : -1;
@@ -740,7 +740,7 @@ ccl_device KernelDeepResult deep_volume_object(KernelGlobals kg,
                                    back,
                                    ray.time))
       {
-        return {DEEP_FAILED, 0, DEEP_ERROR_CAPACITY};
+        return {DEEP_STATUS_FAILED, 0, DEEP_ERROR_CAPACITY};
       }
     }
     else
@@ -760,7 +760,7 @@ ccl_device KernelDeepResult deep_volume_object(KernelGlobals kg,
                                     back,
                                     ray.time))
       {
-        return {DEEP_FAILED, 0, DEEP_ERROR_CAPACITY};
+        return {DEEP_STATUS_FAILED, 0, DEEP_ERROR_CAPACITY};
       }
     }
     else
@@ -817,7 +817,7 @@ ccl_device KernelDeepResult deep_volume_object(KernelGlobals kg,
         }
         return result;
       }
-      return {DEEP_COMPLETE, unsigned(count), DEEP_ERROR_NONE};
+      return {DEEP_STATUS_COMPLETE, unsigned(count), DEEP_ERROR_NONE};
     }
     cursor = nearest;
     cursor_prim = near_prim;
@@ -873,7 +873,7 @@ ccl_device KernelDeepResult deep_volume_object(KernelGlobals kg,
                                                              eps_ray,
                                                              &object_stream,
                                                              write);
-        if (result.status != DEEP_COMPLETE) {
+        if (result.status != DEEP_STATUS_COMPLETE) {
           return result;
         }
         count = int(result.count);
@@ -885,7 +885,7 @@ ccl_device KernelDeepResult deep_volume_object(KernelGlobals kg,
       start = -1;
     }
   }
-  return {DEEP_FAILED, 0, DEEP_ERROR_CAPACITY};
+  return {DEEP_STATUS_FAILED, 0, DEEP_ERROR_CAPACITY};
 }
 
 #endif
@@ -911,10 +911,10 @@ ccl_device KernelDeepResult deep_volume_curves(KernelGlobals kg,
     isect.object = OBJECT_NONE;
     isect.prim = PRIM_NONE;
     if (!scene_intersect(kg, &ray, PATH_RAY_VISIBILITY_CAMERA, &isect)) {
-      return {DEEP_COMPLETE, unsigned(count), DEEP_ERROR_NONE};
+      return {DEEP_STATUS_COMPLETE, unsigned(count), DEEP_ERROR_NONE};
     }
     if (!deep_surface_primitive(isect.type)) {
-      return {DEEP_FAILED, 0, DEEP_ERROR_PRIMITIVE};
+      return {DEEP_STATUS_FAILED, 0, DEEP_ERROR_PRIMITIVE};
     }
     const bool curve = deep_curve_primitive(isect.type);
     ShaderDataTinyStorage storage{};
@@ -930,11 +930,11 @@ ccl_device KernelDeepResult deep_volume_curves(KernelGlobals kg,
           INTEGRATOR_STATE(state, path, visibility),
           INTEGRATOR_STATE(state, path, flag));
       if (sd.runtime_flag & SR_CACHE_MISS) {
-        return {DEEP_FAILED, 0, DEEP_ERROR_CACHE_MISS};
+        return {DEEP_STATUS_FAILED, 0, DEEP_ERROR_CACHE_MISS};
       }
       const float3 t = spectrum_to_rgb(surface_shader_transparency(&sd));
       if (!isfinite(t.x) || t.x < 0 || t.x > 1 || t.x != t.y || t.x != t.z) {
-        return {DEEP_FAILED, 0, DEEP_ERROR_EXTINCTION};
+        return {DEEP_STATUS_FAILED, 0, DEEP_ERROR_EXTINCTION};
       }
       transparency = t.x;
     }
@@ -942,17 +942,17 @@ ccl_device KernelDeepResult deep_volume_curves(KernelGlobals kg,
       const KernelDeepError reserved = deep_event_reserve(
           events, density, stride, capacity, &count, write);
       if (reserved != DEEP_ERROR_NONE) {
-        return {DEEP_FAILED, 0, reserved};
+        return {DEEP_STATUS_FAILED, 0, reserved};
       }
       const float z = deep_camera_depth_hit(
           kernel_data.cam, kernel_data_array(camera_motion), ray.time, ray.P, ray.D, isect.t);
       if (!isfinite(z) || z <= 0) {
-        return {DEEP_FAILED, 0, DEEP_ERROR_DEPTH};
+        return {DEEP_STATUS_FAILED, 0, DEEP_ERROR_DEPTH};
       }
       deep_write_event(events,
                        density,
                        count * stride,
-                       {deep_event_pack(DEEP_SURFACE, isect.object),
+                       {deep_event_pack(DEEP_EVENT_SURFACE, isect.object),
                         z,
                         z,
                         1 - transparency,
@@ -965,17 +965,17 @@ ccl_device KernelDeepResult deep_volume_curves(KernelGlobals kg,
       if (curve && double(isect.t) < clip_end) {
         clip_end = double(isect.t);
       }
-      return {DEEP_COMPLETE, unsigned(count), DEEP_ERROR_NONE};
+      return {DEEP_STATUS_COMPLETE, unsigned(count), DEEP_ERROR_NONE};
     }
     const float next = intersection_t_offset(isect.t);
     if (!(next > ray.tmin)) {
-      return {DEEP_FAILED, 0, DEEP_ERROR_PROGRESS};
+      return {DEEP_STATUS_FAILED, 0, DEEP_ERROR_PROGRESS};
     }
     ray.tmin = next;
     ray.self.object = isect.object;
     ray.self.prim = isect.prim;
   }
-  return {DEEP_FAILED, 0, DEEP_ERROR_CAPACITY};
+  return {DEEP_STATUS_FAILED, 0, DEEP_ERROR_CAPACITY};
 }
 
 /* Independent visibility chain for the restricted homogeneous CPU/CUDA contract.
@@ -1011,7 +1011,7 @@ ccl_device KernelDeepResult deep_volume(KernelGlobals kg,
     /* Before media: an opaque curve clips their intervals. */
     const KernelDeepResult curves = deep_volume_curves(
         kg, state, ray, clip_end, events, density, stride, capacity, count, write);
-    if (curves.status != DEEP_COMPLETE) {
+    if (curves.status != DEEP_STATUS_COMPLETE) {
       return curves;
     }
     count = int(curves.count);
@@ -1035,7 +1035,7 @@ ccl_device KernelDeepResult deep_volume(KernelGlobals kg,
   const uint initial_count = scene_intersect_volume(
       kg, &initial_ray, boundaries, boundary_capacity, PATH_RAY_VISIBILITY_CAMERA);
   if (initial_count >= boundary_capacity) {
-    return {DEEP_FAILED, 0, DEEP_ERROR_BOUNDARY_CAPACITY};
+    return {DEEP_STATUS_FAILED, 0, DEEP_ERROR_BOUNDARY_CAPACITY};
   }
   for (uint i = 1; i < initial_count; ++i) {
     const Intersection value = boundaries[i];
@@ -1057,7 +1057,7 @@ ccl_device KernelDeepResult deep_volume(KernelGlobals kg,
       continue;
     }
     if (initial_objects_count == DEEP_MAX_MEDIA) {
-      return {DEEP_FAILED, 0, DEEP_ERROR_MEDIA_CAPACITY};
+      return {DEEP_STATUS_FAILED, 0, DEEP_ERROR_MEDIA_CAPACITY};
     }
     initial_objects[initial_objects_count++] = hit.object;
     ShaderDataTinyStorage storage{};
@@ -1069,7 +1069,7 @@ ccl_device KernelDeepResult deep_volume(KernelGlobals kg,
       continue;
     }
     if (object_count == media_limit) {
-      return {DEEP_FAILED, 0, DEEP_ERROR_MEDIA_CAPACITY};
+      return {DEEP_STATUS_FAILED, 0, DEEP_ERROR_MEDIA_CAPACITY};
     }
     media[object_count * medium_stride] = {hit.object, -1.0f};
     ++object_count;
@@ -1088,7 +1088,7 @@ ccl_device KernelDeepResult deep_volume(KernelGlobals kg,
                                                        eps_ray,
                                                        true,
                                                        write);
-    if (result.status != DEEP_COMPLETE) {
+    if (result.status != DEEP_STATUS_COMPLETE) {
       return result;
     }
     count = int(result.count);
@@ -1096,12 +1096,12 @@ ccl_device KernelDeepResult deep_volume(KernelGlobals kg,
   int steps = 0;
   while (steps < (density ? 16384 : 128)) {
     if (eps_ray > 0 && double(ray.tmin) >= clip_end) {
-      return {DEEP_COMPLETE, unsigned(count), DEEP_ERROR_NONE};
+      return {DEEP_STATUS_COMPLETE, unsigned(count), DEEP_ERROR_NONE};
     }
     uint boundary_count = scene_intersect_volume(
         kg, &ray, boundaries, boundary_capacity, PATH_RAY_VISIBILITY_CAMERA, false);
     if (boundary_count == 0) {
-      return {DEEP_COMPLETE, unsigned(count), DEEP_ERROR_NONE};
+      return {DEEP_STATUS_COMPLETE, unsigned(count), DEEP_ERROR_NONE};
     }
     /* Insertion sort is cheap for the usual one/two crossings and bounded for
      * coincident layers. Sorting preserves genuine thin intervals. */
@@ -1124,16 +1124,16 @@ ccl_device KernelDeepResult deep_volume(KernelGlobals kg,
         --boundary_count;
       }
       if (!boundary_count) {
-        return {DEEP_FAILED, 0, DEEP_ERROR_BOUNDARY_CAPACITY};
+        return {DEEP_STATUS_FAILED, 0, DEEP_ERROR_BOUNDARY_CAPACITY};
       }
     }
     for (uint boundary = 0; boundary < boundary_count; ++boundary) {
       if (++steps > (density ? 16384 : 128)) {
-        return {DEEP_FAILED, 0, DEEP_ERROR_CAPACITY};
+        return {DEEP_STATUS_FAILED, 0, DEEP_ERROR_CAPACITY};
       }
       const Intersection hit = boundaries[boundary];
       if (eps_ray > 0 && double(hit.t) > clip_end) {
-        return {DEEP_COMPLETE, unsigned(count), DEEP_ERROR_NONE};
+        return {DEEP_STATUS_COMPLETE, unsigned(count), DEEP_ERROR_NONE};
       }
       /* Curves were recorded by deep_volume_curves; they bound no medium. */
       boundary_back[boundary] = false;
@@ -1143,7 +1143,7 @@ ccl_device KernelDeepResult deep_volume(KernelGlobals kg,
       /* Static or motion (deforming) triangles. Shading, surface depth and a
        * deforming medium's boundary (deep_volume_object) use the ray time. */
       if ((hit.type & ~PRIMITIVE_MOTION) != PRIMITIVE_TRIANGLE) {
-        return {DEEP_FAILED, 0, DEEP_ERROR_PRIMITIVE};
+        return {DEEP_STATUS_FAILED, 0, DEEP_ERROR_PRIMITIVE};
       }
       ShaderDataTinyStorage storage{};
       ShaderData &sd = *AS_SHADER_DATA(&storage);
@@ -1169,7 +1169,7 @@ ccl_device KernelDeepResult deep_volume(KernelGlobals kg,
           }
           if (index == object_count) {
             if (object_count == media_limit) {
-              return {DEEP_FAILED, 0, DEEP_ERROR_MEDIA_CAPACITY};
+              return {DEEP_STATUS_FAILED, 0, DEEP_ERROR_MEDIA_CAPACITY};
             }
             media[index * medium_stride] = {hit.object, -1.0f};
             ++object_count;
@@ -1188,7 +1188,7 @@ ccl_device KernelDeepResult deep_volume(KernelGlobals kg,
                                                                eps_ray,
                                                                false,
                                                                write);
-            if (result.status != DEEP_COMPLETE) {
+            if (result.status != DEEP_STATUS_COMPLETE) {
               return result;
             }
             count = int(result.count);
@@ -1209,16 +1209,16 @@ ccl_device KernelDeepResult deep_volume(KernelGlobals kg,
                                      INTEGRATOR_STATE(state, path, flag));
           const float3 t = spectrum_to_rgb(surface_shader_transparency(&sd));
           if (sd.runtime_flag & SR_CACHE_MISS) {
-            return {DEEP_FAILED, 0, DEEP_ERROR_CACHE_MISS};
+            return {DEEP_STATUS_FAILED, 0, DEEP_ERROR_CACHE_MISS};
           }
           if (!isfinite(t.x) || t.x < 0 || t.x > 1 || t.x != t.y || t.x != t.z) {
-            return {DEEP_FAILED, 0, DEEP_ERROR_EXTINCTION};
+            return {DEEP_STATUS_FAILED, 0, DEEP_ERROR_EXTINCTION};
           }
           if (t.x < 1) {
             const KernelDeepError reserved = deep_event_reserve(
                 events, density, stride, capacity, &count, write);
             if (reserved != DEEP_ERROR_NONE) {
-              return {DEEP_FAILED, 0, reserved};
+              return {DEEP_STATUS_FAILED, 0, reserved};
             }
             const float z = deep_camera_depth_hit(
                 kernel_data.cam, kernel_data_array(camera_motion), ray.time, ray.P, ray.D, hit.t);
@@ -1226,14 +1226,14 @@ ccl_device KernelDeepResult deep_volume(KernelGlobals kg,
                 events,
                 density,
                 count * stride,
-                {deep_event_pack(DEEP_SURFACE, hit.object), z, z, 1 - t.x, back ? -1.0f : 1.0f},
+                {deep_event_pack(DEEP_EVENT_SURFACE, hit.object), z, z, 1 - t.x, back ? -1.0f : 1.0f},
                 nullptr,
                 write);
             ++count;
             /* Exact opacity makes every later depth query zero. Stop visibility
              * traversal without an opacity threshold or changes to beauty. */
             if (t.x == 0) {
-              return {DEEP_COMPLETE, unsigned(count), DEEP_ERROR_NONE};
+              return {DEEP_STATUS_COMPLETE, unsigned(count), DEEP_ERROR_NONE};
             }
           }
         }
@@ -1241,13 +1241,13 @@ ccl_device KernelDeepResult deep_volume(KernelGlobals kg,
     }
     const float next = intersection_t_offset(boundaries[boundary_count - 1].t);
     if (!(next > ray.tmin)) {
-      return {DEEP_FAILED, 0, DEEP_ERROR_PROGRESS};
+      return {DEEP_STATUS_FAILED, 0, DEEP_ERROR_PROGRESS};
     }
     ray.tmin = next;
     ray.self.object = OBJECT_NONE;
     ray.self.prim = PRIM_NONE;
   }
 #endif
-  return {DEEP_FAILED, 0, DEEP_ERROR_CAPACITY};
+  return {DEEP_STATUS_FAILED, 0, DEEP_ERROR_CAPACITY};
 }
 CCL_NAMESPACE_END

@@ -25,7 +25,7 @@ ccl_device KernelDeepResult deep_volume_native(KernelGlobals kg,
                                                const int capacity,
                                                const int first,
                                                const double eps_ray,
-                                               ccl_private DeepVolumeCompression *object_stream,
+                                               ccl_private KernelDeepVolumeCompression *object_stream,
                                                ccl_private KernelDeepWriteState *write = nullptr)
 {
 #if defined(WITH_NANOVDB) && (!defined(__KERNEL_GPU__) || defined(__KERNEL_CUDA__))
@@ -34,27 +34,27 @@ ccl_device KernelDeepResult deep_volume_native(KernelGlobals kg,
   if ((sd->shader_flag & SD_VOLUME_CUBIC) ||
       ((sd->object_flag & SD_OBJECT_HAS_VOLUME_MOTION) && kernel_data.cam.shuttertime != -1.0f))
   {
-    return {DEEP_FAILED, 0, DEEP_ERROR_STATE};
+    return {DEEP_STATUS_FAILED, 0, DEEP_ERROR_STATE};
   }
   const AttributeDescriptor desc = find_attribute(kg, sd, ATTR_STD_VOLUME_DENSITY);
   if (!is_attribute_found(desc) || desc.element != ATTR_ELEMENT_VOXEL ||
       desc.type != NODE_ATTR_FLOAT)
   {
-    return {DEEP_FAILED, 0, DEEP_ERROR_EXTINCTION};
+    return {DEEP_STATUS_FAILED, 0, DEEP_ERROR_EXTINCTION};
   }
   const ccl_global KernelImageTexture &texture = kernel_data_fetch(image_textures, desc.offset);
   const ccl_global KernelImageInfo &info = kernel_data_fetch(image_info, texture.image_info_id);
   if (info.interpolation != INTERPOLATION_LINEAR) {
-    return {DEEP_FAILED, 0, DEEP_ERROR_EXTINCTION};
+    return {DEEP_STATUS_FAILED, 0, DEEP_ERROR_EXTINCTION};
   }
   if (info.data_type == IMAGE_DATA_TYPE_NANOVDB_EMPTY) {
-    return {DEEP_COMPLETE, unsigned(first), DEEP_ERROR_NONE};
+    return {DEEP_STATUS_COMPLETE, unsigned(first), DEEP_ERROR_NONE};
   }
   if ((info.data_type != IMAGE_DATA_TYPE_NANOVDB_FLOAT &&
        info.data_type != IMAGE_DATA_TYPE_NANOVDB_FP16) ||
       !info.data)
   {
-    return {DEEP_FAILED, 0, DEEP_ERROR_EXTINCTION};
+    return {DEEP_STATUS_FAILED, 0, DEEP_ERROR_EXTINCTION};
   }
 
   double origin[3] = {double(ray->P.x), double(ray->P.y), double(ray->P.z)};
@@ -136,7 +136,7 @@ ccl_device KernelDeepResult deep_volume_native(KernelGlobals kg,
                                   sd->object,
                                   write);
 #else
-  return {DEEP_FAILED, 0, DEEP_ERROR_STATE};
+  return {DEEP_STATUS_FAILED, 0, DEEP_ERROR_STATE};
 #endif
 }
 

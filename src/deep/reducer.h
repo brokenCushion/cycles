@@ -19,7 +19,9 @@
 #include <utility>
 #include <vector>
 
-namespace ccl::deep {
+CCL_NAMESPACE_BEGIN
+
+namespace deep {
 
 /* Aligned camera-sample range [k << level, (k + 1) << level). Each pixel's
  * nodes are disjoint. Two siblings (same level, k and k ^ 1) merge into their
@@ -362,4 +364,6 @@ class SurfaceAccumulator {
   static std::vector<SurfaceSample> curve(const State &state, bool ids);
 };
 
-}  // namespace ccl::deep
+}  // namespace deep
+
+CCL_NAMESPACE_END

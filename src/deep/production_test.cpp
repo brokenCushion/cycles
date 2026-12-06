@@ -4,7 +4,7 @@
 
 #include "deep/capture.h"
 #include "deep/exr_writer.h"
-#include "deep/publication.h"
+#include "deep/atomic_file_publish.h"
 #include <atomic>
 #include <chrono>
 #include <cmath>
@@ -18,6 +18,10 @@
 #  endif
 #  include <windows.h>
 #endif
+using ccl::DEEP_EVENT_SURFACE;
+using ccl::DEEP_EVENT_VOLUME;
+using ccl::KernelDeepEvent;
+
 using namespace ccl::deep;
 static void check(bool value)
 {
@@ -43,7 +47,7 @@ int main(int argc, char **argv)
     const std::filesystem::path directory(argv[1]);
     std::filesystem::create_directories(directory);
     rejects([] { Capture c(100000, 10000, 4096, 1024, 64, true); });
-    const KernelDeepEvent stack[] = {{DEEP_SURFACE, 2, 2, .25f, 0}, {DEEP_SURFACE, 8, 8, .5f, 0}};
+    const KernelDeepEvent stack[] = {{DEEP_EVENT_SURFACE, 2, 2, .25f, 0}, {DEEP_EVENT_SURFACE, 8, 8, .5f, 0}};
     Capture memory(8, 3, 8, 100000, 2), disk(8, 3, 8, 8 * 1024 * 1024, 2, true);
     check(!disk.finalize());
     rejects([&] { disk.reconstruct_pixel(0, 0); });
@@ -233,8 +237,8 @@ int main(int argc, char **argv)
           const int count = x % 3 == 0 ? 9 : (x % 3 == 1 ? 16 : 17);
           for (int sample = 0; sample < count; ++sample) {
             const KernelDeepEvent events[] = {
-                {DEEP_VOLUME, 2, 8, 0, .1f + .01f * (sample % 5)},
-                {DEEP_SURFACE, 9 + .01f * sample, 9 + .01f * sample, .3f, 0}};
+                {DEEP_EVENT_VOLUME, 2, 8, 0, .1f + .01f * (sample % 5)},
+                {DEEP_EVENT_SURFACE, 9 + .01f * sample, 9 + .01f * sample, .3f, 0}};
             for (Capture *storage : {&capture, &reference}) {
               storage->record_events(x, y, sample, events, sample % 7 ? 2 : 0);
             }

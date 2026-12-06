@@ -2,10 +2,6 @@
  *
  * SPDX-License-Identifier: Apache-2.0 */
 
-#ifndef CCL_NAMESPACE_BEGIN
-#  define CCL_NAMESPACE_BEGIN namespace ccl {
-#  define CCL_NAMESPACE_END }
-#endif
 #include "deep/mesh_topology.h"
 
 #include <cstdio>

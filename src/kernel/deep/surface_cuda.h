@@ -8,6 +8,8 @@
 #include "kernel/deep/types.h"
 #include "kernel/deep/volume.h"
 
+CCL_NAMESPACE_BEGIN
+
 ccl_device bool deep_diagnostic_hit(ccl_global KernelDeepHit *hits,
                                     const int stride,
                                     const KernelDeepHit hit)
@@ -36,7 +38,7 @@ ccl_device KernelDeepResult deep_surface_cuda(KernelGlobals kg,
       INTEGRATOR_STATE(state, path, bounce) != 0 ||
       !(INTEGRATOR_STATE(state, path, visibility) & PATH_RAY_VISIBILITY_CAMERA))
   {
-    return {DEEP_FAILED, 0, DEEP_ERROR_STATE};
+    return {DEEP_STATUS_FAILED, 0, DEEP_ERROR_STATE};
   }
   Ray ray;
   integrator_state_read_ray(state, &ray);
@@ -52,16 +54,16 @@ ccl_device KernelDeepResult deep_surface_cuda(KernelGlobals kg,
     isect.object = OBJECT_NONE;
     isect.prim = PRIM_NONE;
     if (!scene_intersect(kg, &ray, PATH_RAY_VISIBILITY_CAMERA, &isect)) {
-      return {DEEP_COMPLETE, unsigned(count), DEEP_ERROR_NONE};
+      return {DEEP_STATUS_COMPLETE, unsigned(count), DEEP_ERROR_NONE};
     }
     /* Static or motion (deforming / motion-blurred) triangles and curves. */
     if (!deep_surface_primitive(isect.type)) {
-      return {DEEP_FAILED, unsigned(count), DEEP_ERROR_PRIMITIVE};
+      return {DEEP_STATUS_FAILED, unsigned(count), DEEP_ERROR_PRIMITIVE};
     }
     const float depth = deep_camera_depth_hit(
         kernel_data.cam, kernel_data_array(camera_motion), ray.time, ray.P, ray.D, isect.t);
     if (!isfinite(depth) || depth <= 0) {
-      return {DEEP_FAILED, unsigned(count), DEEP_ERROR_DEPTH};
+      return {DEEP_STATUS_FAILED, unsigned(count), DEEP_ERROR_DEPTH};
     }
     ShaderDataTinyStorage storage{};
     ShaderData &sd = *AS_SHADER_DATA(&storage);
@@ -79,13 +81,13 @@ ccl_device KernelDeepResult deep_surface_cuda(KernelGlobals kg,
                             0,
                             0};
     if (!deep_diagnostic_hit(hits, event_stride, raw)) {
-      return {DEEP_FAILED, unsigned(count), DEEP_ERROR_DIAGNOSTIC_CAPACITY};
+      return {DEEP_STATUS_FAILED, unsigned(count), DEEP_ERROR_DIAGNOSTIC_CAPACITY};
     }
     if (!max_events) {
       deep_write_event(events,
                        nullptr,
                        0,
-                       {deep_event_pack(DEEP_SURFACE, isect.object),
+                       {deep_event_pack(DEEP_EVENT_SURFACE, isect.object),
                         depth,
                         depth,
                         1,
@@ -97,9 +99,9 @@ ccl_device KernelDeepResult deep_surface_cuda(KernelGlobals kg,
       accepted.depth = depth;
       accepted.alpha = 1;
       if (!deep_diagnostic_hit(hits, event_stride, accepted)) {
-        return {DEEP_FAILED, 1, DEEP_ERROR_DIAGNOSTIC_CAPACITY};
+        return {DEEP_STATUS_FAILED, 1, DEEP_ERROR_DIAGNOSTIC_CAPACITY};
       }
-      return {DEEP_COMPLETE, 1, DEEP_ERROR_NONE};
+      return {DEEP_STATUS_COMPLETE, 1, DEEP_ERROR_NONE};
     }
     /* Same triangle type, static or motion: the test reads only tri_vindex and u/v. */
     if (count && previous.type == isect.type &&
@@ -112,7 +114,7 @@ ccl_device KernelDeepResult deep_surface_cuda(KernelGlobals kg,
       continue;
     }
     if (count == max_events) {
-      return {DEEP_FAILED, unsigned(count), DEEP_ERROR_CAPACITY};
+      return {DEEP_STATUS_FAILED, unsigned(count), DEEP_ERROR_CAPACITY};
     }
     previous = isect;
     previous_backfacing = backfacing;
@@ -126,19 +128,19 @@ ccl_device KernelDeepResult deep_surface_cuda(KernelGlobals kg,
         INTEGRATOR_STATE(state, path, visibility),
         INTEGRATOR_STATE(state, path, flag));
     if (sd.runtime_flag & SR_CACHE_MISS) {
-      return {DEEP_FAILED, unsigned(count), DEEP_ERROR_CACHE_MISS};
+      return {DEEP_STATUS_FAILED, unsigned(count), DEEP_ERROR_CACHE_MISS};
     }
     const float3 transparency = spectrum_to_rgb(surface_shader_transparency(&sd));
     if (!isfinite(transparency.x) || !isfinite(transparency.y) || !isfinite(transparency.z) ||
         transparency.x < 0 || transparency.x > 1 || transparency.y != transparency.x ||
         transparency.z != transparency.x)
     {
-      return {DEEP_FAILED, unsigned(count), DEEP_ERROR_EXTINCTION};
+      return {DEEP_STATUS_FAILED, unsigned(count), DEEP_ERROR_EXTINCTION};
     }
     deep_write_event(events,
                      nullptr,
                      count * event_stride,
-                     {deep_event_pack(DEEP_SURFACE, isect.object),
+                     {deep_event_pack(DEEP_EVENT_SURFACE, isect.object),
                       depth,
                       depth,
                       1 - transparency.x,
@@ -150,15 +152,15 @@ ccl_device KernelDeepResult deep_surface_cuda(KernelGlobals kg,
     accepted.depth = depth;
     accepted.alpha = 1 - transparency.x;
     if (!deep_diagnostic_hit(hits, event_stride, accepted)) {
-      return {DEEP_FAILED, unsigned(count), DEEP_ERROR_DIAGNOSTIC_CAPACITY};
+      return {DEEP_STATUS_FAILED, unsigned(count), DEEP_ERROR_DIAGNOSTIC_CAPACITY};
     }
     ++count;
     if (transparency.x == 0) {
-      return {DEEP_COMPLETE, unsigned(count), DEEP_ERROR_NONE};
+      return {DEEP_STATUS_COMPLETE, unsigned(count), DEEP_ERROR_NONE};
     }
     const float next = intersection_t_offset(isect.t);
     if (!(next > ray.tmin)) {
-      return {DEEP_FAILED, unsigned(count), DEEP_ERROR_PROGRESS};
+      return {DEEP_STATUS_FAILED, unsigned(count), DEEP_ERROR_PROGRESS};
     }
     ray.tmin = next;
     ray.self.object = isect.object;
@@ -215,10 +217,10 @@ ccl_device void deep_surface_kernel(const int index,
   record->payload_counts = 0;
   record->population = 0;
   record->sample = 0;
-  record->result = {DEEP_ACTIVE, 0, DEEP_ERROR_NONE};
+  record->result = {DEEP_STATUS_ACTIVE, 0, DEEP_ERROR_NONE};
   if (kernel_data.film.pass_adaptive_aux_buffer != PASS_UNUSED) {
     if (kernel_data.film.pass_sample_count == PASS_UNUSED) {
-      record->result = {DEEP_FAILED, 0, DEEP_ERROR_STATE};
+      record->result = {DEEP_STATUS_FAILED, 0, DEEP_ERROR_STATE};
       return;
     }
     const ccl_global float *pixel = film_pass_pixel_render_buffer(nullptr, state, render_buffer);
@@ -230,7 +232,7 @@ ccl_device void deep_surface_kernel(const int index,
      * is not a completed camera miss. */
     if (!film_need_sample_pixel(nullptr, state, render_buffer)) {
       record->sample = 0;
-      record->result = {DEEP_SKIPPED, 0, DEEP_ERROR_NONE};
+      record->result = {DEEP_STATUS_SKIPPED, 0, DEEP_ERROR_NONE};
       return;
     }
   }
@@ -239,18 +241,18 @@ ccl_device void deep_surface_kernel(const int index,
    * sample-count pass its sample index is the scheduled one. */
   if (INTEGRATOR_STATE(state, path, queued_kernel) == 0) {
     if (kernel_data.film.pass_sample_count != PASS_UNUSED) {
-      record->result = {DEEP_FAILED, 0, DEEP_ERROR_STATE};
+      record->result = {DEEP_STATUS_FAILED, 0, DEEP_ERROR_STATE};
       return;
     }
     record->sample = scheduled;
     record->result = record->sample >= uint(sample_limit) ?
-                         KernelDeepResult{DEEP_SKIPPED, 0, DEEP_ERROR_NONE} :
-                         KernelDeepResult{DEEP_COMPLETE, 0, DEEP_ERROR_NONE};
+                         KernelDeepResult{DEEP_STATUS_SKIPPED, 0, DEEP_ERROR_NONE} :
+                         KernelDeepResult{DEEP_STATUS_COMPLETE, 0, DEEP_ERROR_NONE};
     return;
   }
   record->sample = INTEGRATOR_STATE(state, path, sample);
   if (record->sample >= uint(sample_limit)) {
-    record->result = {DEEP_SKIPPED, 0, DEEP_ERROR_NONE};
+    record->result = {DEEP_STATUS_SKIPPED, 0, DEEP_ERROR_NONE};
     return;
   }
   const auto flag = INTEGRATOR_STATE(state, path, flag);
@@ -278,7 +280,7 @@ ccl_device void deep_surface_kernel(const int index,
         INTEGRATOR_STATE(state, path, bounce) != 0 ||
         !(INTEGRATOR_STATE(state, path, visibility) & PATH_RAY_VISIBILITY_CAMERA))
     {
-      record->result = {DEEP_FAILED, 0, DEEP_ERROR_STATE};
+      record->result = {DEEP_STATUS_FAILED, 0, DEEP_ERROR_STATE};
     }
     else {
       record->result = deep_volume(nullptr,
@@ -313,7 +315,7 @@ ccl_device void deep_surface_kernel(const int index,
     record->population |= DEEP_POPULATION_GRID_EXTENDED;
   }
   if (write.failed) {
-    record->result = {DEEP_FAILED, record->result.count, DEEP_ERROR_EVENT_CAPACITY};
+    record->result = {DEEP_STATUS_FAILED, record->result.count, DEEP_ERROR_EVENT_CAPACITY};
   }
   /* Restore every field modified by visibility traversal, including failure.
    * Ray, intersection, throughput, queue counters and beauty buffers are untouched. */
@@ -363,3 +365,5 @@ ccl_gpu_kernel(GPU_KERNEL_BLOCK_NUM_THREADS, GPU_KERNEL_MAX_REGISTERS)
 }
 ccl_gpu_kernel_postfix
 #endif
+
+CCL_NAMESPACE_END

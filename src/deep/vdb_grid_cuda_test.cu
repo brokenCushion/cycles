@@ -43,15 +43,15 @@ __global__ void integrate_grid(const nanovdb::NanoGrid<float> *grid,
   }
   const AssetRay ray = rays[i];
   AssetResult result{};
-  DeepGridCursor<double> cursor{};
+  KernelDeepGridCursor<double> cursor{};
   if (!deep_grid_begin(&cursor, ray.origin, ray.direction, 0.0, 1.0, 16384)) {
     results[i] = {0, DEEP_ERROR_PROGRESS, 0};
     return;
   }
   nanovdb::CachedReadAccessor<float> accessor(grid->tree().root());
-  DeepGridSegment<double> segment{};
-  DeepGridStep step;
-  while ((step = deep_grid_next(&cursor, &segment)) == DEEP_GRID_SEGMENT) {
+  KernelDeepGridSegment<double> segment{};
+  KernelDeepGridStep step;
+  while ((step = deep_grid_next(&cursor, &segment)) == DEEP_GRID_STEP_SEGMENT) {
     KernelDeepDensity coefficients{};
     result.error = deep_volume_grid_cell(
         accessor, ray.origin, ray.direction, segment, .02, ray.length, &coefficients);
@@ -63,8 +63,8 @@ __global__ void integrate_grid(const nanovdb::NanoGrid<float> *grid,
     }
     ++result.cells;
   }
-  if (result.error == DEEP_ERROR_NONE && step != DEEP_GRID_DONE) {
-    result.error = step == DEEP_GRID_LIMIT ? DEEP_ERROR_CAPACITY : DEEP_ERROR_PROGRESS;
+  if (result.error == DEEP_ERROR_NONE && step != DEEP_GRID_STEP_DONE) {
+    result.error = step == DEEP_GRID_STEP_LIMIT ? DEEP_ERROR_CAPACITY : DEEP_ERROR_PROGRESS;
   }
   if (result.error == DEEP_ERROR_NONE) {
     const auto captured = deep_volume_grid_capture(accessor,
@@ -86,14 +86,14 @@ __global__ void integrate_grid(const nanovdb::NanoGrid<float> *grid,
                                                    DEEP_MAX_MEDIA,
                                                    nullptr,
                                                    i + 7);
-    if (captured.status != DEEP_COMPLETE) {
+    if (captured.status != DEEP_STATUS_COMPLETE) {
       result.error = captured.error;
     }
     double stored_tau = 0;
     float previous = 0;
     for (unsigned j = 0; j < captured.count; ++j) {
       const auto &event = events[j * count + i];
-      if (deep_event_object(event) != i + 7 || deep_event_type(event) != DEEP_VOLUME_CUBIC ||
+      if (deep_event_object(event) != i + 7 || deep_event_type(event) != DEEP_EVENT_VOLUME_CUBIC ||
           event.front < previous ||
           !(density[j * count + i].back > density[j * count + i].front) ||
           event.back < event.front || event.surface_alpha != 0 || event.optical_depth != 0)
@@ -158,7 +158,7 @@ __global__ void integrate_grid(const nanovdb::NanoGrid<float> *grid,
       {
         result.error = DEEP_ERROR_STATE;
       }
-      if (reduced.status != DEEP_COMPLETE || reduced.count > captured.count) {
+      if (reduced.status != DEEP_STATUS_COMPLETE || reduced.count > captured.count) {
         result.error = reduced.error;
         break;
       }
@@ -214,7 +214,7 @@ __global__ void integrate_grid(const nanovdb::NanoGrid<float> *grid,
           appended_tau += double(density[j * count + i].optical_depth[k]) / 4;
         }
       }
-      if (appended.status != DEEP_COMPLETE || appended.count != DEEP_MAX_VOLUME_EVENTS ||
+      if (appended.status != DEEP_STATUS_COMPLETE || appended.count != DEEP_MAX_VOLUME_EVENTS ||
           appended_tau != result.tau)
       {
         result.error = DEEP_ERROR_STATE;
@@ -234,7 +234,7 @@ __global__ void integrate_grid(const nanovdb::NanoGrid<float> *grid,
                                                       DEEP_MAX_VOLUME_EVENTS,
                                                       first + 1,
                                                       16384);
-      if (exhausted.status != DEEP_FAILED || exhausted.error != DEEP_ERROR_EVENT_CAPACITY) {
+      if (exhausted.status != DEEP_STATUS_FAILED || exhausted.error != DEEP_ERROR_EVENT_CAPACITY) {
         result.error = DEEP_ERROR_STATE;
       }
     }
@@ -254,7 +254,7 @@ __global__ void integrate_grid(const nanovdb::NanoGrid<float> *grid,
                                                      1,
                                                      0,
                                                      16384);
-      if (overflow.status != DEEP_FAILED || overflow.count != 0 ||
+      if (overflow.status != DEEP_STATUS_FAILED || overflow.count != 0 ||
           overflow.error != DEEP_ERROR_EVENT_CAPACITY)
       {
         result.error = DEEP_ERROR_STATE;

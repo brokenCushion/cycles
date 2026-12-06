@@ -28,7 +28,9 @@
 #  include <unistd.h>
 #endif
 
-namespace ccl::deep {
+CCL_NAMESPACE_BEGIN
+
+namespace deep {
 struct ReducerTestAccess {
   static void evict_all(Capture &c)
   {
@@ -64,7 +66,19 @@ struct ReducerTestAccess {
     return PixelReducer::fixed_bytes(c.width(), c.height());
   }
 };
-}  // namespace ccl::deep
+}  // namespace deep
+
+CCL_NAMESPACE_END
+
+using ccl::DEEP_ERROR_NONE;
+using ccl::DEEP_EVENT_SURFACE;
+using ccl::DEEP_EVENT_VOLUME;
+using ccl::DEEP_EVENT_VOLUME_CUBIC;
+using ccl::DEEP_STATUS_COMPLETE;
+using ccl::KernelDeepDensity;
+using ccl::KernelDeepEvent;
+using ccl::deep_event_pack;
+using ccl::deep_event_type;
 
 using namespace ccl::deep;
 
@@ -124,13 +138,13 @@ static Fixture make_fixture(const int width,
         for (float &c : d.optical_depth) {
           c = unit(rng) * .8f;
         }
-        sample.events.push_back({deep_event_pack(DEEP_VOLUME_CUBIC, object), front, back, 0, 0});
+        sample.events.push_back({deep_event_pack(DEEP_EVENT_VOLUME_CUBIC, object), front, back, 0, 0});
       }
       else {
         const float tau = unit(rng) * .7f;
         d.optical_depth[0] = tau;
         d.optical_depth[1] = unit(rng) * 1e-3f;
-        sample.events.push_back({deep_event_pack(DEEP_VOLUME, object), front, back, 0, tau});
+        sample.events.push_back({deep_event_pack(DEEP_EVENT_VOLUME, object), front, back, 0, tau});
       }
       sample.density.push_back(d);
     }
@@ -138,7 +152,7 @@ static Fixture make_fixture(const int width,
       const float depth = 1 + unit(rng) * 9;
       const float alpha = unit(rng) < .2f ? 1.f : unit(rng);
       const int object = ids ? int(unit(rng) * 2) : 0;
-      sample.events.push_back({deep_event_pack(DEEP_SURFACE, object), depth, depth, alpha, 1});
+      sample.events.push_back({deep_event_pack(DEEP_EVENT_SURFACE, object), depth, depth, alpha, 1});
       sample.density.push_back({});
     }
   }
@@ -151,7 +165,7 @@ static void record(Capture &c, const Fixture &f, const int x, const int y, const
   c.record_sample(x,
                   y,
                   uint32_t(s),
-                  {DEEP_COMPLETE, unsigned(sample.events.size()), DEEP_ERROR_NONE},
+                  {DEEP_STATUS_COMPLETE, unsigned(sample.events.size()), DEEP_ERROR_NONE},
                   sample.events.empty() ? nullptr : sample.events.data(),
                   sample.density.empty() ? nullptr : sample.density.data());
 }
@@ -345,13 +359,13 @@ static double oracle(
     const Sample &sample = f.at(x, y, s);
     double tau = 0, surface = 1, opaque = INFINITY;
     for (const auto &e : sample.events) {
-      if (deep_event_type(e) == DEEP_SURFACE && e.surface_alpha == 1) {
+      if (deep_event_type(e) == DEEP_EVENT_SURFACE && e.surface_alpha == 1) {
         opaque = std::min(opaque, double(e.front));
       }
     }
     for (size_t i = 0; i < sample.events.size(); ++i) {
       const auto &e = sample.events[i];
-      if (deep_event_type(e) == DEEP_SURFACE) {
+      if (deep_event_type(e) == DEEP_EVENT_SURFACE) {
         if (double(e.front) <= z && double(e.front) <= opaque) {
           surface *= 1 - double(e.surface_alpha);
         }
@@ -364,7 +378,7 @@ static double oracle(
         continue;
       }
       const double t = (end - front) / (back - front);
-      if (deep_event_type(e) == DEEP_VOLUME) {
+      if (deep_event_type(e) == DEEP_EVENT_VOLUME) {
         tau += t * (f.error > 0 ? double(d.optical_depth[0]) + double(d.optical_depth[1]) :
                                   double(e.optical_depth));
       }
@@ -543,7 +557,7 @@ int run_reducer_tests()
       Fixture f = make_fixture(1, 1, 16, 0.f, false, 80);
       for (auto &s : f.data) {
         if (s.events.empty()) {
-          s.events.push_back({deep_event_pack(DEEP_VOLUME, 0), 2, 3, 0, .5f});
+          s.events.push_back({deep_event_pack(DEEP_EVENT_VOLUME, 0), 2, 3, 0, .5f});
           s.density.push_back({});
         }
       }

@@ -51,7 +51,7 @@ not a claim that Cycles Deep implements those studios' complete pipelines.
 | `src/deep/capture.*` | Completed camera-sample ledgers, spill storage and bounded reconstruction. |
 | `src/deep/reconstruction.cpp`, `volume.cpp` | Surface and extinction-to-alpha reconstruction. |
 | `src/session/output_driver.h` | Deep-capable host output interface with bounded per-pixel reads. |
-| `src/deep/exr_writer.cpp`, `publication.cpp` | FLOAT conversion, error checks and atomic file replacement. |
+| `src/deep/exr_writer.cpp`, `atomic_file_publish.cpp` | FLOAT conversion, error checks and atomic file replacement. |
 | `src/app/deep_output.cpp` | Standalone writer adapter. Blender has its own host adapter. |
 
 ## Invariants

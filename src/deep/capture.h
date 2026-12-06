@@ -22,7 +22,9 @@
 #include <utility>
 #include <vector>
 
-namespace ccl::deep {
+CCL_NAMESPACE_BEGIN
+
+namespace deep {
 
 /* Alternate reducer paths used by low-level and renderer validation. */
 struct CaptureReducerOverrides {
@@ -438,8 +440,8 @@ class Capture {
   mutable bool exporting_ = false, export_row_open_ = false;
   bool has_density(KernelDeepEventKind kind) const
   {
-    return kind == DEEP_VOLUME_CUBIC ||
-           (kind == DEEP_VOLUME && volume_grid_ && error_setting_ > 0);
+    return kind == DEEP_EVENT_VOLUME_CUBIC ||
+           (kind == DEEP_EVENT_VOLUME && volume_grid_ && error_setting_ > 0);
   }
   void decode_index(size_t index, size_t &pixel, uint32_t &sample) const;
   Band &band_for_pixel(size_t pixel) const;
@@ -560,4 +562,6 @@ class Capture {
   std::unique_ptr<Ingest> ingest_;
   void drain_ingest() const;
 };
-}  // namespace ccl::deep
+}  // namespace deep
+
+CCL_NAMESPACE_END

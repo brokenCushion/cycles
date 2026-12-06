@@ -13,16 +13,16 @@ CCL_NAMESPACE_BEGIN
  * give nonnegative coefficients without subtracting nearly equal powers.
  * Callers validate finite inputs and account for numerical/export error.
  * This header has no allocation, recursion, host pointers or shader dependency. */
-template<typename T> struct DeepCubicDensity {
+template<typename T> struct KernelDeepCubicDensity {
   T b[4];
 };
 
 template<typename T>
-ccl_device DeepCubicDensity<T> deep_trilinear_density(const ccl_private T *corners,
+ccl_device KernelDeepCubicDensity<T> deep_trilinear_density(const ccl_private T *corners,
                                                       const ccl_private T *start,
                                                       const ccl_private T *end)
 {
-  DeepCubicDensity<T> result = {};
+  KernelDeepCubicDensity<T> result = {};
   /* Corner index is x + 2*y + 4*z. */
   for (int corner = 0; corner < 8; ++corner) {
     const T x0 = (corner & 1) ? start[0] : T(1) - start[0];
@@ -43,7 +43,7 @@ ccl_device DeepCubicDensity<T> deep_trilinear_density(const ccl_private T *corne
 /* Polar form: equal u,v,w evaluates the density, while mixed arguments give
  * Bernstein controls for a clipped subsegment. All interpolation stays convex. */
 template<typename T>
-ccl_device T deep_density_blossom(const DeepCubicDensity<T> curve, const T u, const T v, const T w)
+ccl_device T deep_density_blossom(const KernelDeepCubicDensity<T> curve, const T u, const T v, const T w)
 {
   const T a = (T(1) - u) * curve.b[0] + u * curve.b[1];
   const T b = (T(1) - u) * curve.b[1] + u * curve.b[2];
@@ -54,7 +54,7 @@ ccl_device T deep_density_blossom(const DeepCubicDensity<T> curve, const T u, co
 }
 
 template<typename T>
-ccl_device DeepCubicDensity<T> deep_density_restrict(const DeepCubicDensity<T> curve,
+ccl_device KernelDeepCubicDensity<T> deep_density_restrict(const KernelDeepCubicDensity<T> curve,
                                                      const T u,
                                                      const T v)
 {
@@ -65,7 +65,7 @@ ccl_device DeepCubicDensity<T> deep_density_restrict(const DeepCubicDensity<T> c
 }
 
 template<typename T>
-ccl_device T deep_density_integral(const DeepCubicDensity<T> curve, const T physical_length)
+ccl_device T deep_density_integral(const KernelDeepCubicDensity<T> curve, const T physical_length)
 {
   return physical_length * ((curve.b[0] + curve.b[1]) + (curve.b[2] + curve.b[3])) / T(4);
 }
@@ -76,7 +76,7 @@ ccl_device T deep_density_integral(const DeepCubicDensity<T> curve, const T phys
  * arithmetic. Nonnegative optical depths make it an absolute transmittance
  * error bound too, since exp(-tau) is 1-Lipschitz on tau >= 0. */
 template<typename T>
-ccl_device T deep_density_chord_error(const DeepCubicDensity<T> curve, const T physical_length)
+ccl_device T deep_density_chord_error(const KernelDeepCubicDensity<T> curve, const T physical_length)
 {
   const T integral = deep_density_integral(curve, physical_length);
   T prefix = T(0), error = T(0);

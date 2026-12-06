@@ -100,7 +100,7 @@ ccl_status CCL_CALL ccl_session_set_deep_output(ccl_session *s,
       settings.enabled = true;
       settings.transparent = bool(p->transparent);
       settings.volume = bool(p->volume);
-      settings.volume_shader_eval = bool(p->volume_shader_eval);
+      settings.request_volume_shader_evaluation(bool(p->volume_shader_eval));
       settings.ids = bool(p->ids);
       settings.samples = p->samples;
       settings.max_events = p->max_events;

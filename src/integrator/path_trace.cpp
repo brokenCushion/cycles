@@ -850,7 +850,7 @@ void PathTrace::reset_deep(const DeepSettings &settings, const BufferParams &par
       params.width, params.height, capture_samples, capture_bytes,
       (settings.transparent || settings.volume) ? event_capacity : 0,
       true, adaptive, settings.volume, settings.volume_grid, TaskScheduler::max_concurrency(),
-      settings.volume_shader_evaluation ? settings.error / 2 : settings.error,
+      settings.uses_volume_shader_evaluation() ? settings.error / 2 : settings.error,
       settings.samples ? capture_samples : 0, settings.ids, settings.spill_dir,
       settings.memory_bytes - capture_bytes, output_driver_->deep_camera_records(),
       settings.spill_limit_bytes, settings.spill_compression_level, reducer_overrides);
@@ -879,7 +879,7 @@ void PathTrace::reset_deep(const DeepSettings &settings, const BufferParams &par
                      << (deep_capture_->surface_reducing() ?
                              (deep_capture_->retains_samples() ? "online+raw" : "online") :
                              "off");
-  if (settings.volume_shader_evaluation) {
+  if (settings.uses_volume_shader_evaluation()) {
     deep_capture_->volume_shader_error = settings.error;
 #  ifdef WITH_CYCLES_DEEP_VALIDATION
     deep_capture_->volume_shader_adaptive = !settings.volume_shader_fixed_step;

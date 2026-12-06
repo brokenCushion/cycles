@@ -6,7 +6,7 @@
 #include "util/defines.h"
 
 CCL_NAMESPACE_BEGIN
-struct DeepMipFilter {
+struct KernelDeepMipFilter {
   int low, high;
   float high_weight;
 };
@@ -15,7 +15,7 @@ struct DeepMipFilter {
  * This interval crosses at most one integer. Integrate its two probabilities,
  * then apply native endpoint clamping. The caller supplies nonnegative flevel;
  * negative footprints clamp to level zero and need no float-to-int conversion. */
-ccl_device DeepMipFilter deep_mip_filter(const float flevel, const int levels)
+ccl_device KernelDeepMipFilter deep_mip_filter(const float flevel, const int levels)
 {
   if (!(flevel > 0.0f)) {
     return {0, 0, 0.0f};

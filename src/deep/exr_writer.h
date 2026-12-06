@@ -13,7 +13,9 @@
 #include <functional>
 #include <string>
 
-namespace ccl::deep {
+CCL_NAMESPACE_BEGIN
+
+namespace deep {
 
 struct ImageWindow {
   int min_x, min_y, max_x, max_y;
@@ -140,4 +142,6 @@ std::vector<IntervalSample> round_half_alpha(const std::vector<IntervalSample> &
 std::vector<SurfaceSample> reduce_surface(const std::vector<SurfaceSample> &source,
                                           double tolerance);
 
-}  // namespace ccl::deep
+}  // namespace deep
+
+CCL_NAMESPACE_END

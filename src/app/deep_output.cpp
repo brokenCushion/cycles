@@ -4,7 +4,7 @@
 
 #include "app/deep_output.h"
 #include "deep/exr_writer.h"
-#include "deep/publication.h"
+#include "deep/atomic_file_publish.h"
 #include "util/log.h"
 #include <fstream>
 #include <iomanip>

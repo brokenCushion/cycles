@@ -6,10 +6,10 @@
 
 #include "util/defines.h"
 
+CCL_NAMESPACE_BEGIN
+
 struct KernelDeepEvent;
 struct KernelDeepDensity;
-
-CCL_NAMESPACE_BEGIN
 
 class CPUKernels;
 struct ThreadKernelGlobalsCPU;

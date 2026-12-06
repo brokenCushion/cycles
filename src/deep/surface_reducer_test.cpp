@@ -29,6 +29,12 @@
 #  include <unistd.h>
 #endif
 
+using ccl::DEEP_ERROR_NONE;
+using ccl::DEEP_EVENT_SURFACE;
+using ccl::DEEP_STATUS_COMPLETE;
+using ccl::KernelDeepEvent;
+using ccl::deep_event_pack;
+
 using namespace ccl::deep;
 
 namespace {
@@ -306,7 +312,7 @@ Frame make_frame(
   for (auto &events : f.data) {
     const Pixel p = make_pixel(rng, 1, Kind::Random, ids);
     for (const auto &e : p.samples[0]) {
-      events.push_back({deep_event_pack(DEEP_SURFACE, uint32_t(std::max(0, int(e.object)))),
+      events.push_back({deep_event_pack(DEEP_EVENT_SURFACE, uint32_t(std::max(0, int(e.object)))),
                         e.depth,
                         e.depth,
                         e.alpha,
@@ -359,7 +365,7 @@ void record(Capture &c, const Frame &f, const int x, const int y, const int s)
   c.record_sample(x,
                   y,
                   uint32_t(s),
-                  {DEEP_COMPLETE, unsigned(events.size()), DEEP_ERROR_NONE},
+                  {DEEP_STATUS_COMPLETE, unsigned(events.size()), DEEP_ERROR_NONE},
                   events.empty() ? nullptr : events.data());
 }
 

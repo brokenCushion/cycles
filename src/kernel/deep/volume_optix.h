@@ -5,6 +5,8 @@
 #pragma once
 #include "kernel/deep/optix.h"
 
+CCL_NAMESPACE_BEGIN
+
 extern "C" __global__ void __anyhit__kernel_optix_deep_all_hit()
 {
   if (!optixIsTriangleHit()) {
@@ -72,3 +74,5 @@ ccl_device uint scene_intersect_volume(KernelGlobals kg,
              p7);
   return p5;
 }
+
+CCL_NAMESPACE_END

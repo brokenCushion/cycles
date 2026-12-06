@@ -17,7 +17,9 @@
 #include <unordered_map>
 #include <vector>
 
-namespace ccl::deep {
+CCL_NAMESPACE_BEGIN
+
+namespace deep {
 
 namespace detail {
 inline uint64_t undirected_edge_key(uint32_t a, uint32_t b)
@@ -182,4 +184,6 @@ inline bool mesh_has_proper_self_intersection(const int *triangles,
   return false;
 }
 
-}  // namespace ccl::deep
+}  // namespace deep
+
+CCL_NAMESPACE_END

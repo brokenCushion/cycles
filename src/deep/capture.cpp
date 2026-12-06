@@ -3,10 +3,6 @@
  * SPDX-License-Identifier: Apache-2.0 */
 
 #include "deep/capture.h"
-#ifndef CCL_NAMESPACE_BEGIN
-#  define CCL_NAMESPACE_BEGIN namespace ccl {
-#  define CCL_NAMESPACE_END }
-#endif
 #include "kernel/deep/write.h"
 #include <algorithm>
 #include <array>
@@ -55,7 +51,9 @@
 #  include <unistd.h>
 #endif
 
-namespace ccl::deep {
+CCL_NAMESPACE_BEGIN
+
+namespace deep {
 namespace {
 constexpr uint64_t mebibyte = uint64_t(1024) * 1024;
 
@@ -1599,7 +1597,7 @@ void Capture::read_record(const size_t index,
     result = results_[index];
   }
   if (result.count > capacity_ || result.error != DEEP_ERROR_NONE ||
-      (result.status != DEEP_EMPTY && result.status != DEEP_COMPLETE))
+      (result.status != DEEP_STATUS_EMPTY && result.status != DEEP_STATUS_COMPLETE))
   {
     throw std::runtime_error("Invalid deep stored record");
   }
@@ -1647,7 +1645,7 @@ void Capture::store_record(const size_t index,
   try {
     KernelDeepResult previous{};
     read_record(index, previous, nullptr);
-    if (previous.status != DEEP_EMPTY) {
+    if (previous.status != DEEP_STATUS_EMPTY) {
       size_t pixel;
       uint32_t sample;
       decode_index(index, pixel, sample);
@@ -1800,8 +1798,8 @@ void Capture::record(
     set_error(INVALID_DEPTH);
     return;
   }
-  const KernelDeepEvent event{deep_event_pack(DEEP_SURFACE, object), depth, depth, 1, 0};
-  record_sample(x, y, sample, {DEEP_COMPLETE, depth == 0 ? 0u : 1u, DEEP_ERROR_NONE}, &event);
+  const KernelDeepEvent event{deep_event_pack(DEEP_EVENT_SURFACE, object), depth, depth, 1, 0};
+  record_sample(x, y, sample, {DEEP_STATUS_COMPLETE, depth == 0 ? 0u : 1u, DEEP_ERROR_NONE}, &event);
 }
 void Capture::record_events(const int x,
                             const int y,
@@ -1813,7 +1811,7 @@ void Capture::record_events(const int x,
     fail();
     return;
   }
-  record_sample(x, y, sample, {DEEP_COMPLETE, unsigned(count), DEEP_ERROR_NONE}, events);
+  record_sample(x, y, sample, {DEEP_STATUS_COMPLETE, unsigned(count), DEEP_ERROR_NONE}, events);
 }
 void Capture::record_sample(const int x,
                             const int y,
@@ -1838,10 +1836,10 @@ void Capture::record_sample(const int x,
   if (error_.load() != NONE) {
     return;
   }
-  if (result.status == DEEP_SKIPPED && result.count == 0 && result.error == DEEP_ERROR_NONE) {
+  if (result.status == DEEP_STATUS_SKIPPED && result.count == 0 && result.error == DEEP_ERROR_NONE) {
     return;
   }
-  if (result.status != DEEP_COMPLETE || result.error != DEEP_ERROR_NONE) {
+  if (result.status != DEEP_STATUS_COMPLETE || result.error != DEEP_ERROR_NONE) {
     fail(result.error);
     return;
   }
@@ -1859,8 +1857,8 @@ void Capture::record_sample(const int x,
   auto valid = [&](const KernelDeepEvent *events, const KernelDeepDensity *density) {
     for (unsigned i = 0; i < result.count; ++i) {
       const KernelDeepEvent &e = events[i];
-      const bool surface = deep_event_type(e) == DEEP_SURFACE;
-      const bool cubic = deep_event_type(e) == DEEP_VOLUME_CUBIC;
+      const bool surface = deep_event_type(e) == DEEP_EVENT_SURFACE;
+      const bool cubic = deep_event_type(e) == DEEP_EVENT_VOLUME_CUBIC;
       if (has_density(deep_event_type(e))) {
         if (!volume_grid_ || !density || (cubic && e.optical_depth != 0)) {
           return false;
@@ -1881,7 +1879,7 @@ void Capture::record_sample(const int x,
           !std::isfinite(e.surface_alpha) || !std::isfinite(e.optical_depth) ||
           (surface ? (e.back != e.front || e.surface_alpha < 0 || e.surface_alpha > 1 ||
                       (e.optical_depth != 0 && e.optical_depth != 1 && e.optical_depth != -1)) :
-                     ((!cubic && deep_event_type(e) != DEEP_VOLUME) || !volume_ ||
+                     ((!cubic && deep_event_type(e) != DEEP_EVENT_VOLUME) || !volume_ ||
                       (has_density(deep_event_type(e)) ? e.back < e.front : e.back <= e.front) ||
                       e.optical_depth < 0 || e.surface_alpha != 0)) ||
           (!volume_ && i && e.front < events[i - 1].front) ||
@@ -1910,7 +1908,7 @@ void Capture::record_sample(const int x,
       auto *output_density = density ? merged_density.data() : nullptr;
       KernelDeepWriteState write;
       write.fallback = true;
-      write.volume_companions = has_density(DEEP_VOLUME);
+      write.volume_companions = has_density(DEEP_EVENT_VOLUME);
       for (unsigned i = 0; i < result.count; ++i) {
         const auto error = ccl::deep_event_reserve(
             merged_events.data(), output_density, 1, int(capacity_), &count, &write);
@@ -1936,7 +1934,7 @@ void Capture::record_sample(const int x,
                                                  1,
                                                  count,
                                                  false,
-                                                 has_density(DEEP_VOLUME),
+                                                 has_density(DEEP_EVENT_VOLUME),
                                                  count - int(capacity_),
                                                  &companions);
         if (freed < 1) {
@@ -2019,7 +2017,7 @@ void Capture::reduce_record(const size_t pixel,
        * removed and the rest sorted in reconstruct() order by the encoder. */
       float opaque = std::numeric_limits<float>::infinity();
       for (unsigned i = 0; i < result.count; ++i) {
-        if (deep_event_type(events[i]) == DEEP_SURFACE && events[i].surface_alpha == 1) {
+        if (deep_event_type(events[i]) == DEEP_EVENT_SURFACE && events[i].surface_alpha == 1) {
           opaque = std::min(opaque, events[i].front);
         }
       }
@@ -2178,7 +2176,7 @@ VolumeCameraSample Capture::volume_sample(const int x,
     }
     read_record(index, result, events.data(), volume_grid_ ? density.data() : nullptr);
   }
-  if (error_.load() != NONE || result.status != DEEP_COMPLETE) {
+  if (error_.load() != NONE || result.status != DEEP_STATUS_COMPLETE) {
     throw std::runtime_error("Cannot read incomplete deep capture");
   }
   return build_volume_sample(uint64_t(sample),
@@ -2198,7 +2196,7 @@ VolumeCameraSample Capture::build_volume_sample(const uint64_t sample,
   VolumeCameraSample output{{sample, 1, true, {}}, {}};
   double opaque_depth = std::numeric_limits<double>::infinity();
   for (unsigned i = 0; i < result.count; ++i) {
-    if (deep_event_type(record[i]) == DEEP_SURFACE && record[i].surface_alpha == 1) {
+    if (deep_event_type(record[i]) == DEEP_EVENT_SURFACE && record[i].surface_alpha == 1) {
       opaque_depth = std::min(opaque_depth, double(record[i].front));
     }
   }
@@ -2209,7 +2207,7 @@ VolumeCameraSample Capture::build_volume_sample(const uint64_t sample,
     /* A fully opaque surface makes all deeper extinction invisible to every
      * depth query. This is exact occlusion, with no opacity threshold. */
     const double front = has_density(deep_event_type(event)) ? density[i].front : event.front;
-    if (front > opaque_depth || (deep_event_type(event) != DEEP_SURFACE && front == opaque_depth))
+    if (front > opaque_depth || (deep_event_type(event) != DEEP_EVENT_SURFACE && front == opaque_depth))
     {
       continue;
     }
@@ -2217,11 +2215,11 @@ VolumeCameraSample Capture::build_volume_sample(const uint64_t sample,
     if (ids() && size_t(object) >= object_manifest.size()) {
       throw std::runtime_error("Deep event object outside manifest");
     }
-    if (deep_event_type(event) == DEEP_SURFACE) {
+    if (deep_event_type(event) == DEEP_EVENT_SURFACE) {
       output.camera.events.push_back(
           {event.front, event.surface_alpha, object, int(event.optical_depth)});
     }
-    else if (deep_event_type(event) == DEEP_VOLUME_CUBIC) {
+    else if (deep_event_type(event) == DEEP_EVENT_VOLUME_CUBIC) {
       const auto &b = density[i].optical_depth;
       (ids() ? object_cubic[object] : cubic)
           .push_back({density[i].front, density[i].back, {b[0], b[1], b[2], b[3]}});
@@ -2319,7 +2317,7 @@ bool Capture::finalize() const
       if (adaptive()) {
         for (size_t pixel = 0; pixel < populations_.size(); ++pixel) {
           for (uint32_t sample = 0; sample < populations_[pixel]; ++sample) {
-            if (results_[record_index(pixel, sample)].status != DEEP_COMPLETE) {
+            if (results_[record_index(pixel, sample)].status != DEEP_STATUS_COMPLETE) {
               return false;
             }
           }
@@ -2365,7 +2363,7 @@ bool Capture::finalize() const
               SpillRecord stored;
               std::memcpy(
                   &stored, page.data.data() + (index - page.first) * stride_, sizeof(stored));
-              if (stored.result.status != DEEP_COMPLETE || stored.result.count > capacity_ ||
+              if (stored.result.status != DEEP_STATUS_COMPLETE || stored.result.count > capacity_ ||
                   stored.result.error != DEEP_ERROR_NONE)
               {
                 return false;
@@ -2510,13 +2508,13 @@ void Capture::load_stream(Band &band, SpillStream &stream, const int first_y, co
     offset += sizeof(header);
     const uint64_t base = uint64_t(first_y) * width_ * samples_;
     if (header.event_offset < base || header.event_offset - base >= records ||
-        header.result.status != DEEP_COMPLETE || header.result.error != DEEP_ERROR_NONE ||
+        header.result.status != DEEP_STATUS_COMPLETE || header.result.error != DEEP_ERROR_NONE ||
         header.result.count > capacity_)
     {
       throw std::runtime_error("Invalid deep stream identity or completion");
     }
     SpillRecord &stored = staged_records_[size_t(header.event_offset - base)];
-    if (stored.result.status != DEEP_EMPTY) {
+    if (stored.result.status != DEEP_STATUS_EMPTY) {
       throw std::runtime_error("Duplicate deep stream identity");
     }
     stored = {uint64_t(offset), header.result};
@@ -2601,7 +2599,7 @@ void Capture::rebucket(Band &band) const
     remaining -= sizeof(header);
     const size_t row = size_t(header.event_offset / samples_ / width_);
     if (row < size_t(band.first_y) || row >= size_t(band.first_y + band.rows) ||
-        header.result.count > capacity_ || header.result.status != DEEP_COMPLETE ||
+        header.result.count > capacity_ || header.result.status != DEEP_STATUS_COMPLETE ||
         header.result.error != DEEP_ERROR_NONE)
     {
       throw std::runtime_error("Invalid deep re-bucket record");
@@ -2841,7 +2839,7 @@ float Capture::value(const int x, const int y, const int sample) const
   }
   read_record(
       record_index(size_t(y) * width_ + x, sample), result, max_events_ ? nullptr : record.data());
-  if (result.status != DEEP_COMPLETE) {
+  if (result.status != DEEP_STATUS_COMPLETE) {
     return -1;
   }
   return max_events_ ? float(result.count) : (result.count ? record[0].front : 0);
@@ -3466,4 +3464,6 @@ std::string Capture::volume_histogram() const
   return out.str();
 }
 #endif
-}  // namespace ccl::deep
+}  // namespace deep
+
+CCL_NAMESPACE_END

@@ -4,7 +4,9 @@
 
 #pragma once
 #include <filesystem>
-namespace ccl::deep {
+CCL_NAMESPACE_BEGIN
+
+namespace deep {
 /* A sibling private directory reserves a unique name on the destination
  * filesystem. The final name is replaced only after successful close. */
 class AtomicOutput {
@@ -22,4 +24,6 @@ class AtomicOutput {
  private:
   std::filesystem::path destination_, directory_, temporary_;
 };
-}  // namespace ccl::deep
+}  // namespace deep
+
+CCL_NAMESPACE_END

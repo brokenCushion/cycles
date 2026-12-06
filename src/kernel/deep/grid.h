@@ -10,23 +10,23 @@
 
 CCL_NAMESPACE_BEGIN
 
-enum DeepGridStep { DEEP_GRID_SEGMENT, DEEP_GRID_DONE, DEEP_GRID_INVALID, DEEP_GRID_LIMIT };
+enum KernelDeepGridStep { DEEP_GRID_STEP_SEGMENT, DEEP_GRID_STEP_DONE, DEEP_GRID_STEP_INVALID, DEEP_GRID_STEP_LIMIT };
 
 /* Grid-space ray, retaining the original ray parameter and physical length.
  * Fixed state only; neither cells nor per-ray samples are allocated here. */
-template<typename T> struct DeepGridCursor {
+template<typename T> struct KernelDeepGridCursor {
   T origin[3], direction[3], next[3];
   T current, end;
   int cell[3], step[3], remaining;
   bool valid;
 };
-template<typename T> struct DeepGridSegment {
+template<typename T> struct KernelDeepGridSegment {
   int cell[3];
   T front, back;
 };
 
 template<typename T>
-ccl_device bool deep_grid_begin(ccl_private DeepGridCursor<T> *cursor,
+ccl_device bool deep_grid_begin(ccl_private KernelDeepGridCursor<T> *cursor,
                                 const ccl_private T *origin,
                                 const ccl_private T *direction,
                                 const T start,
@@ -90,17 +90,17 @@ ccl_device bool deep_grid_begin(ccl_private DeepGridCursor<T> *cursor,
 }
 
 template<typename T>
-ccl_device DeepGridStep deep_grid_next(ccl_private DeepGridCursor<T> *cursor,
-                                       ccl_private DeepGridSegment<T> *segment)
+ccl_device KernelDeepGridStep deep_grid_next(ccl_private KernelDeepGridCursor<T> *cursor,
+                                       ccl_private KernelDeepGridSegment<T> *segment)
 {
   if (!cursor->valid) {
-    return DEEP_GRID_INVALID;
+    return DEEP_GRID_STEP_INVALID;
   }
   if (cursor->current >= cursor->end) {
-    return DEEP_GRID_DONE;
+    return DEEP_GRID_STEP_DONE;
   }
   if (cursor->remaining == 0) {
-    return DEEP_GRID_LIMIT;
+    return DEEP_GRID_STEP_LIMIT;
   }
   T end = cursor->end;
   for (int axis = 0; axis < 3; ++axis) {
@@ -108,7 +108,7 @@ ccl_device DeepGridStep deep_grid_next(ccl_private DeepGridCursor<T> *cursor,
   }
   if (!(end > cursor->current)) {
     cursor->valid = false;
-    return DEEP_GRID_INVALID;
+    return DEEP_GRID_STEP_INVALID;
   }
   segment->front = cursor->current;
   segment->back = end;
@@ -125,7 +125,7 @@ ccl_device DeepGridStep deep_grid_next(ccl_private DeepGridCursor<T> *cursor,
   }
   cursor->current = end;
   --cursor->remaining;
-  return DEEP_GRID_SEGMENT;
+  return DEEP_GRID_STEP_SEGMENT;
 }
 
 CCL_NAMESPACE_END

@@ -196,7 +196,7 @@ void PathTraceWorkCPU::render_samples_full_pipeline(ThreadKernelGlobalsCPU *kern
       else if (sample_work_tile.start_sample < capture->samples()) {
         KernelDeepEvent unused{};
         capture->record_sample(work_tile.x, work_tile.y, uint32_t(sample_work_tile.start_sample),
-                               {DEEP_COMPLETE, 0, DEEP_ERROR_NONE}, &unused);
+                               {DEEP_STATUS_COMPLETE, 0, DEEP_ERROR_NONE}, &unused);
       }
     }
     else if (deep::Capture *capture = deep_capture_;
@@ -235,11 +235,11 @@ void PathTraceWorkCPU::render_samples_full_pipeline(ThreadKernelGlobalsCPU *kern
                                         (capture->error() > 0) : 0, &evaluations, &fallbacks,
             trace_ptr);
         capture->shader_evaluations.fetch_add(evaluations, std::memory_order_relaxed);
-        if (result.status == DEEP_COMPLETE)
+        if (result.status == DEEP_STATUS_COMPLETE)
           capture->record_fallbacks(fallbacks);
         capture->record_sample(work_tile.x, work_tile.y, state->path.sample, result, events, density);
 #  ifdef WITH_CYCLES_DEEP_VALIDATION
-        if (density && result.status == DEEP_COMPLETE && result.count) {
+        if (density && result.status == DEEP_STATUS_COMPLETE && result.count) {
           write_deep_volume_oracle(
               kernels_, kernel_globals, state, work_tile, events, density, result.count);
         }

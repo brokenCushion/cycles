@@ -11,6 +11,12 @@ if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
   endif()
 endif()
 
+# This directory is also built before the main Cycles source directory sets these macros.
+add_definitions(
+  -DCCL_NAMESPACE_BEGIN=namespace\ ccl\ {
+  -DCCL_NAMESPACE_END=}
+)
+
 add_library(cycles_deep_reference STATIC reconstruction.cpp volume.cpp)
 target_compile_features(cycles_deep_reference PUBLIC cxx_std_17)
 
@@ -50,7 +56,7 @@ if(WITH_CYCLES_DEEP_EXR_TESTS OR WITH_CYCLES_DEEP)
   if(NOT TARGET OpenEXR::OpenEXR)
     find_package(OpenEXR CONFIG REQUIRED)
   endif()
-  add_library(cycles_deep_exr STATIC exr_writer.cpp publication.cpp)
+  add_library(cycles_deep_exr STATIC exr_writer.cpp atomic_file_publish.cpp)
   if(NOT TBB_LIBRARIES)
     find_package(TBB REQUIRED COMPONENTS tbb)
     set(TBB_LIBRARIES TBB::tbb)

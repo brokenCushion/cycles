@@ -1140,7 +1140,7 @@ void PathTraceWorkGPU::capture_deep_flat(const int num_tiles)
        * the output pass may free more than one slot per merge. */
       const bool merged = (record.payload_counts & DEEP_PAYLOAD_MERGED) != 0;
       const bool raw = range.count > unsigned(capacity);
-      if (record.result.status != DEEP_COMPLETE || record.result.error != DEEP_ERROR_NONE ||
+      if (record.result.status != DEEP_STATUS_COMPLETE || record.result.error != DEEP_ERROR_NONE ||
           (merged && !raw ? record.result.count > range.count || companions > range.density_count :
                     record.result.count != range.count || companions != range.density_count)) {
         fail(record.result.error == DEEP_ERROR_NONE ? DEEP_ERROR_EVENT_CAPACITY : record.result.error);
@@ -1151,7 +1151,7 @@ void PathTraceWorkGPU::capture_deep_flat(const int num_tiles)
         sample_density.resize(record.result.count);
       unsigned companion = 0;
       for (unsigned event = 0; event < record.result.count; ++event) {
-        if (deep_event_type(events[event]) != DEEP_SURFACE) {
+        if (deep_event_type(events[event]) != DEEP_EVENT_SURFACE) {
           if (companion == companions) {
             fail(DEEP_ERROR_EVENT_CAPACITY);
             return false;
@@ -1252,7 +1252,7 @@ void PathTraceWorkGPU::capture_deep_flat(const int num_tiles)
         const bool overflow = (record.payload_counts & DEEP_PAYLOAD_MERGED) != 0;
         if (record.result.count > DEEP_FLAT_COUNT_LIMIT ||
             (!overflow && record.result.count > unsigned(capacity)) ||
-            (record.result.status != DEEP_COMPLETE && record.result.status != DEEP_SKIPPED) ||
+            (record.result.status != DEEP_STATUS_COMPLETE && record.result.status != DEEP_STATUS_SKIPPED) ||
             record.result.error != DEEP_ERROR_NONE) {
           fail(record.result.error == DEEP_ERROR_NONE ? DEEP_ERROR_EVENT_CAPACITY : record.result.error);
           return;
@@ -1267,7 +1267,7 @@ void PathTraceWorkGPU::capture_deep_flat(const int num_tiles)
         capture->shader_evaluations.fetch_add(record.population >> 16, std::memory_order_relaxed);
         if (capture->adaptive())
           capture->set_population(record.x, record.y, record.population & DEEP_POPULATION_MASK);
-        if (record.result.status == DEEP_SKIPPED) {
+        if (record.result.status == DEEP_STATUS_SKIPPED) {
           ++deep_skipped_count_;
         }
         else if (!record.result.count) {
@@ -1497,7 +1497,7 @@ void PathTraceWorkGPU::capture_deep_tiles(const int num_tiles)
                 device_->set_error(capture->error_message());
                 return;
               }
-              if (result.status == DEEP_COMPLETE)
+              if (result.status == DEEP_STATUS_COMPLETE)
                 planes = max(planes, result.count);
             }
             if (planes) {
@@ -1523,7 +1523,7 @@ void PathTraceWorkGPU::capture_deep_tiles(const int num_tiles)
             if (complete[begin + i])
               continue;
             const KernelDeepRecord &record = deep_records_[i];
-            if (capture->diagnostics() && record.result.status != DEEP_SKIPPED) {
+            if (capture->diagnostics() && record.result.status != DEEP_STATUS_SKIPPED) {
               const int rows = deep_hits_[i].stage;
               if (rows < 0 || rows >= int(DEEP_DIAGNOSTIC_RECORDS)) {
                 capture->fail(DEEP_ERROR_DIAGNOSTIC_CAPACITY);
@@ -1533,29 +1533,29 @@ void PathTraceWorkGPU::capture_deep_tiles(const int num_tiles)
               for (int row = 1; row <= rows; ++row)
                 capture->diagnostic_hit(record.x, record.y, record.sample,
                                         deep_hits_[size_t(row) * batch_size + i]);
-              if (record.result.status != DEEP_COMPLETE)
+              if (record.result.status != DEEP_STATUS_COMPLETE)
                 capture->record_sample(record.x, record.y, record.sample, record.result, nullptr);
             }
             /* Retry at a wider plane capacity; merging is only for the final
              * capacity, so a lane that merged at a narrower one retries too. */
             if (capture->volume_grid() && capacity < event_capacity &&
-                ((record.result.status == DEEP_FAILED &&
+                ((record.result.status == DEEP_STATUS_FAILED &&
                   (record.result.error == DEEP_ERROR_EVENT_CAPACITY ||
                    record.result.error == DEEP_ERROR_CAPACITY)) ||
-                 (record.result.status == DEEP_COMPLETE &&
+                 (record.result.status == DEEP_STATUS_COMPLETE &&
                   (record.payload_counts & DEEP_PAYLOAD_MERGED))))
               continue;
             if (capture->adaptive()) {
               capture->set_population(record.x, record.y, record.population & DEEP_POPULATION_MASK);
             }
-            if (record.result.status == DEEP_SKIPPED && record.result.count == 0 &&
+            if (record.result.status == DEEP_STATUS_SKIPPED && record.result.count == 0 &&
                 record.result.error == DEEP_ERROR_NONE)
             {
               ++deep_skipped_count_;
               complete[begin + i] = 1;
               continue;
             }
-            if (record.result.status != DEEP_COMPLETE || record.result.error != DEEP_ERROR_NONE) {
+            if (record.result.status != DEEP_STATUS_COMPLETE || record.result.error != DEEP_ERROR_NONE) {
               capture->fail(record.result.error);
               device_->set_error(capture->error_message());
               return;

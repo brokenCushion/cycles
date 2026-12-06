@@ -44,6 +44,33 @@
 
 CCL_NAMESPACE_BEGIN
 
+#ifdef WITH_CYCLES_DEEP
+struct DeepOptions {
+  string output_filepath;
+  string records_filepath;
+  int memory_mb = 64;
+  string spill_dir;
+  string spill_max_mb = "0";
+  string spill_compression = "1";
+  string ingest_threads = "-1";
+  string ingest_chunk_bytes = "0";
+  string error = "0.001";
+  string z_tolerance = "0.0001";
+  bool z_tolerance_set = false;
+  string size = "exact";
+  bool ids = false;
+  int samples = 0;
+  bool transparent = false;
+  bool volume = false;
+  bool volume_shader_eval = false;
+  string volume_step = "0";
+  int max_events = 16;
+  bool reduce = false;
+
+  void register_arguments(ArgParse &ap);
+};
+#endif
+
 struct Options {
   unique_ptr<Session> session;
   Scene *scene;
@@ -56,26 +83,7 @@ struct Options {
   string output_filepath;
   string output_pass;
 #ifdef WITH_CYCLES_DEEP
-  string deep_output_filepath;
-  string deep_records_filepath;
-  int deep_memory_mb = 64;
-  string deep_spill_dir;
-  string deep_spill_max_mb = "0";
-  string deep_spill_compression = "1";
-  string deep_ingest_threads = "-1";
-  string deep_ingest_chunk_bytes = "0";
-  string deep_error = "0.001";
-  string deep_z_tolerance = "0.0001";
-  bool deep_z_tolerance_set = false;
-  string deep_size = "exact";
-  bool deep_ids = false;
-  int deep_samples = 0;
-  bool deep_transparent = false;
-  bool deep_volume = false;
-  bool deep_volume_shader_eval = false;
-  string deep_volume_step = "0";
-  int deep_max_events = 16;
-  bool deep_reduce = false;
+  DeepOptions deep;
 #endif
 } options;
 
@@ -185,10 +193,10 @@ static void session_init()
 #endif
 
 #ifdef WITH_CYCLES_DEEP
-  if (!options.deep_output_filepath.empty()) {
+  if (!options.deep.output_filepath.empty()) {
     options.session->set_output_driver(make_unique<DeepOutputDriver>(
         options.output_filepath, options.output_pass, session_print,
-        options.deep_output_filepath, options.deep_records_filepath, options.deep_reduce));
+        options.deep.output_filepath, options.deep.records_filepath, options.deep.reduce));
   }
   else
 #endif
@@ -211,53 +219,53 @@ static void session_init()
   scene_init();
 
 #ifdef WITH_CYCLES_DEEP
-  if (!options.deep_output_filepath.empty()) {
-    if (options.deep_volume && options.deep_reduce)
+  if (!options.deep.output_filepath.empty()) {
+    if (options.deep.volume && options.deep.reduce)
       throw std::invalid_argument("Deep: surface reduction is unsupported for volumes");
-    if (options.deep_memory_mb <= 0)
+    if (options.deep.memory_mb <= 0)
       throw std::invalid_argument("Deep working memory budget must be positive");
     DeepSettings &deep = options.session_params.deep;
     deep.enabled = true;
-    deep.samples = options.deep_samples;
-    if (options.deep_size != "exact" && options.deep_size != "compact")
+    deep.samples = options.deep.samples;
+    if (options.deep.size != "exact" && options.deep.size != "compact")
       throw std::invalid_argument("Invalid --deep-size: use exact or compact");
-    deep.compact = options.deep_size == "compact";
+    deep.compact = options.deep.size == "compact";
     /* Compact defaults to a 1e-3 surface depth tolerance; an explicit value wins. */
-    const string z_text = deep.compact && !options.deep_z_tolerance_set ? string("0.001") :
-                                                                          options.deep_z_tolerance;
+    const string z_text = deep.compact && !options.deep.z_tolerance_set ? string("0.001") :
+                                                                          options.deep.z_tolerance;
     size_t z_consumed = 0;
     deep.z_tolerance = std::stof(z_text, &z_consumed);
     if (z_consumed != z_text.size())
       throw std::invalid_argument("Invalid --deep-z-tolerance");
-    deep.ids = options.deep_ids;
-    deep.transparent = options.deep_transparent;
-    deep.volume = options.deep_volume;
-    deep.volume_shader_eval = options.deep_volume_shader_eval;
+    deep.ids = options.deep.ids;
+    deep.transparent = options.deep.transparent;
+    deep.volume = options.deep.volume;
+    deep.request_volume_shader_evaluation(options.deep.volume_shader_eval);
     size_t step_consumed = 0;
-    deep.volume_step = std::stof(options.deep_volume_step, &step_consumed);
-    if (step_consumed != options.deep_volume_step.size())
+    deep.volume_step = std::stof(options.deep.volume_step, &step_consumed);
+    if (step_consumed != options.deep.volume_step.size())
       throw std::invalid_argument("Invalid --deep-volume-step");
-    if (options.deep_error == "strict")
+    if (options.deep.error == "strict")
       deep.error = 0;
     else {
       size_t consumed = 0;
-      deep.error = std::stof(options.deep_error, &consumed);
-      if (consumed != options.deep_error.size() || !(deep.error > 0))
+      deep.error = std::stof(options.deep.error, &consumed);
+      if (consumed != options.deep.error.size() || !(deep.error > 0))
         throw std::invalid_argument("Deep error must be strict or a positive tolerance");
     }
-    deep.max_events = options.deep_max_events;
-    deep.memory_bytes = size_t(options.deep_memory_mb) * 1024 * 1024;
-    deep.spill_dir = options.deep_spill_dir;
+    deep.max_events = options.deep.max_events;
+    deep.memory_bytes = size_t(options.deep.memory_mb) * 1024 * 1024;
+    deep.spill_dir = options.deep.spill_dir;
     constexpr uint64_t mib = 1024 * 1024;
     deep.spill_limit_bytes = uint64_t(
-        deep_tuning_integer(options.deep_spill_max_mb, "--deep-spill-max-mb", 0, UINT64_MAX / mib)) *
+        deep_tuning_integer(options.deep.spill_max_mb, "--deep-spill-max-mb", 0, UINT64_MAX / mib)) *
                              mib;
     deep.spill_compression_level = int(
-        deep_tuning_integer(options.deep_spill_compression, "--deep-spill-compression", 0, 22));
+        deep_tuning_integer(options.deep.spill_compression, "--deep-spill-compression", 0, 22));
     deep.ingest_threads = int(
-        deep_tuning_integer(options.deep_ingest_threads, "--deep-ingest-threads", -1, 256));
+        deep_tuning_integer(options.deep.ingest_threads, "--deep-ingest-threads", -1, 256));
     deep.ingest_chunk_bytes = size_t(
-        deep_tuning_integer(options.deep_ingest_chunk_bytes, "--deep-ingest-chunk-bytes", 0, 64 * mib));
+        deep_tuning_integer(options.deep.ingest_chunk_bytes, "--deep-ingest-chunk-bytes", 0, 64 * mib));
   }
 #endif
 
@@ -482,6 +490,70 @@ static void parse_string(OIIO::cspan<const char *> argv, std::string *s)
   *s = argv[1];
 }
 
+#ifdef WITH_CYCLES_DEEP
+void DeepOptions::register_arguments(ArgParse &ap)
+{
+  ap.arg("--deep-output %s:DEEP_OUTPUT")
+      .help("Write experimental opaque Deep EXR")
+      .action([this](auto argv) { parse_string(argv, &this->output_filepath); });
+  ap.arg("--deep-records %s:CSV")
+      .help("Optional raw camera sample CSV for validation")
+      .action([this](auto argv) { parse_string(argv, &this->records_filepath); });
+  ap.arg("--deep-error %s:ERROR")
+      .help("Absolute transmittance error: strict or (1e-6,0.01], default 0.001")
+      .action([this](auto argv) { parse_string(argv, &this->error); });
+  ap.arg("--deep-z-tolerance %s:TOLERANCE")
+      .help("Relative same-object surface depth span; default 0.0001 (0.001 with --deep-size "
+            "compact), strict forces 0")
+      .action([this](auto argv) {
+        parse_string(argv, &this->z_tolerance);
+        this->z_tolerance_set = true;
+      });
+  ap.arg("--deep-size %s:SIZE")
+      .help("exact (default) or compact: surface groups as points, bounded volume curve "
+            "simplification and HALF alpha when the error allows, within --deep-error")
+      .action([this](auto argv) { parse_string(argv, &this->size); });
+  ap.arg("--deep-memory-mb %d:MIB")
+      .help("Deep working memory budget in MiB (default 64; raw capture spills to temp disk)")
+      .action([this](auto argv) { parse_int(argv, &this->memory_mb); });
+  ap.arg("--deep-spill-dir %s:DIR")
+      .help("Directory for temporary deep capture spill files (default system temporary directory)")
+      .action([this](auto argv) { parse_string(argv, &this->spill_dir); });
+  ap.arg("--deep-spill-max-mb %s:MIB")
+      .help("Maximum disk space in MiB for live deep spill files (default 0: no quota)")
+      .action([this](auto argv) { parse_string(argv, &this->spill_max_mb); });
+  ap.arg("--deep-spill-compression %s:LEVEL")
+      .help("Deep spill zstd compression level (default 1; 0 stores raw records)")
+      .action([this](auto argv) { parse_string(argv, &this->spill_compression); });
+  ap.arg("--deep-ingest-threads %s:THREADS")
+      .help("Host workers for GPU deep ingest (-1: automatic, 0: synchronous, 1..256, capped at 64)")
+      .action([this](auto argv) { parse_string(argv, &this->ingest_threads); });
+  ap.arg("--deep-ingest-chunk-bytes %s:BYTES")
+      .help("Byte size of a GPU deep ingest chunk (0: automatic; maximum 67108864)")
+      .action([this](auto argv) { parse_string(argv, &this->ingest_chunk_bytes); });
+  ap.arg("--deep-ids").help("Write per-sample UINT object IDs and name manifest")
+      .action([this](auto) { this->ids = true; });
+  ap.arg("--deep-samples %d:SAMPLES")
+      .help("First N accepted camera samples for deep; 0 uses all beauty samples")
+      .action([this](auto argv) { parse_int(argv, &this->samples); });
+  ap.arg("--deep-transparent", &this->transparent)
+      .help("Capture experimental deep scalar transparency (CPU SVM/OSL)");
+  ap.arg("--deep-volume-shader-eval", &this->volume_shader_eval)
+      .help("Opt in to stated-error fixed-step volume extinction evaluation");
+  ap.arg("--deep-volume-step %s:STEP")
+      .help("World-unit shader step cap; 0 uses grid voxels, required without a grid")
+      .action([this](auto argv) { parse_string(argv, &this->volume_step); });
+  ap.arg("--deep-volume", &this->volume)
+      .help("Experimental CPU/CUDA homogeneous scalar absorption intervals");
+  ap.arg("--deep-max-events %d:EVENTS")
+      .help(
+          "Maximum intersections per deep camera sample (1..64, default 16; overflow fails export)")
+      .action([this](auto argv) { parse_int(argv, &this->max_events); });
+  ap.arg("--deep-reduce", &this->reduce)
+      .help("Reduce surface samples within --deep-error (strict preserves legacy 0.001 reduction)");
+}
+#endif
+
 static void options_parse(const int argc, const char **argv)
 {
   options.width = 1024;
@@ -537,64 +609,7 @@ static void options_parse(const int argc, const char **argv)
     parse_string(argv, &options.output_filepath);
   });
 #ifdef WITH_CYCLES_DEEP
-  ap.arg("--deep-output %s:DEEP_OUTPUT")
-      .help("Write experimental opaque Deep EXR")
-      .action([&](auto argv) { parse_string(argv, &options.deep_output_filepath); });
-  ap.arg("--deep-records %s:CSV")
-      .help("Optional raw camera sample CSV for validation")
-      .action([&](auto argv) { parse_string(argv, &options.deep_records_filepath); });
-  ap.arg("--deep-error %s:ERROR")
-      .help("Absolute transmittance error: strict or (1e-6,0.01], default 0.001")
-      .action([&](auto argv) { parse_string(argv, &options.deep_error); });
-  ap.arg("--deep-z-tolerance %s:TOLERANCE")
-      .help("Relative same-object surface depth span; default 0.0001 (0.001 with --deep-size "
-            "compact), strict forces 0")
-      .action([&](auto argv) {
-        parse_string(argv, &options.deep_z_tolerance);
-        options.deep_z_tolerance_set = true;
-      });
-  ap.arg("--deep-size %s:SIZE")
-      .help("exact (default) or compact: surface groups as points, bounded volume curve "
-            "simplification and HALF alpha when the error allows, within --deep-error")
-      .action([&](auto argv) { parse_string(argv, &options.deep_size); });
-  ap.arg("--deep-memory-mb %d:MIB")
-      .help("Deep working memory budget in MiB (default 64; raw capture spills to temp disk)")
-      .action([&](auto argv) { parse_int(argv, &options.deep_memory_mb); });
-  ap.arg("--deep-spill-dir %s:DIR")
-      .help("Directory for temporary deep capture spill files (default system temporary directory)")
-      .action([&](auto argv) { parse_string(argv, &options.deep_spill_dir); });
-  ap.arg("--deep-spill-max-mb %s:MIB")
-      .help("Maximum disk space in MiB for live deep spill files (default 0: no quota)")
-      .action([&](auto argv) { parse_string(argv, &options.deep_spill_max_mb); });
-  ap.arg("--deep-spill-compression %s:LEVEL")
-      .help("Deep spill zstd compression level (default 1; 0 stores raw records)")
-      .action([&](auto argv) { parse_string(argv, &options.deep_spill_compression); });
-  ap.arg("--deep-ingest-threads %s:THREADS")
-      .help("Host workers for GPU deep ingest (-1: automatic, 0: synchronous, 1..256, capped at 64)")
-      .action([&](auto argv) { parse_string(argv, &options.deep_ingest_threads); });
-  ap.arg("--deep-ingest-chunk-bytes %s:BYTES")
-      .help("Byte size of a GPU deep ingest chunk (0: automatic; maximum 67108864)")
-      .action([&](auto argv) { parse_string(argv, &options.deep_ingest_chunk_bytes); });
-  ap.arg("--deep-ids").help("Write per-sample UINT object IDs and name manifest")
-      .action([&](auto) { options.deep_ids = true; });
-  ap.arg("--deep-samples %d:SAMPLES")
-      .help("First N accepted camera samples for deep; 0 uses all beauty samples")
-      .action([&](auto argv) { parse_int(argv, &options.deep_samples); });
-  ap.arg("--deep-transparent", &options.deep_transparent)
-      .help("Capture experimental deep scalar transparency (CPU SVM/OSL)");
-  ap.arg("--deep-volume-shader-eval", &options.deep_volume_shader_eval)
-      .help("Opt in to stated-error fixed-step volume extinction evaluation");
-  ap.arg("--deep-volume-step %s:STEP")
-      .help("World-unit shader step cap; 0 uses grid voxels, required without a grid")
-      .action([&](auto argv) { parse_string(argv, &options.deep_volume_step); });
-  ap.arg("--deep-volume", &options.deep_volume)
-      .help("Experimental CPU/CUDA homogeneous scalar absorption intervals");
-  ap.arg("--deep-max-events %d:EVENTS")
-      .help(
-          "Maximum intersections per deep camera sample (1..64, default 16; overflow fails export)")
-      .action([&](auto argv) { parse_int(argv, &options.deep_max_events); });
-  ap.arg("--deep-reduce", &options.deep_reduce)
-      .help("Reduce surface samples within --deep-error (strict preserves legacy 0.001 reduction)");
+  options.deep.register_arguments(ap);
 #endif
   ap.arg("--threads %d:THREADS").help("CPU Rendering Threads").action([&](auto argv) {
     parse_int(argv, &options.session_params.threads);
@@ -715,13 +730,13 @@ int main(const int argc, const char **argv)
 
 #ifdef WITH_CYCLES_DEEP
   try {
-    if (!options.deep_output_filepath.empty()) {
+    if (!options.deep.output_filepath.empty()) {
       if (!options.session_params.background)
         throw std::invalid_argument("Deep output requires background rendering");
       const vector<string> paths = {options.filepath,
                                     options.output_filepath,
-                                    options.deep_output_filepath,
-                                    options.deep_records_filepath};
+                                    options.deep.output_filepath,
+                                    options.deep.records_filepath};
       for (size_t i = 0; i < paths.size(); ++i) {
         if (paths[i].empty())
           continue;
@@ -737,7 +752,7 @@ int main(const int argc, const char **argv)
         }
       }
     }
-    else if (!options.deep_records_filepath.empty())
+    else if (!options.deep.records_filepath.empty())
       throw std::invalid_argument("--deep-records requires --deep-output");
 #endif
 

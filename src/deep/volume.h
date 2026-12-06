@@ -12,7 +12,9 @@
 #include <limits>
 #include <stdexcept>
 
-namespace ccl::deep {
+CCL_NAMESPACE_BEGIN
+
+namespace deep {
 
 /* Aggregate host-worker elapsed times, not additive frame wall time. Nested
  * pixel time includes read and fitting; subtract those for ledger/decode time.
@@ -216,4 +218,6 @@ double interval_transmittance(const std::vector<IntervalSample> &samples,
  * whole-curve error bound; the caller budgets this separately from fitting. */
 std::vector<IntervalSample> reduce_interval_curve(const std::vector<IntervalSample> &source,
                                                   double tolerance);
-}  // namespace ccl::deep
+}  // namespace deep
+
+CCL_NAMESPACE_END

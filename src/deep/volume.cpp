@@ -3,10 +3,6 @@
  * SPDX-License-Identifier: Apache-2.0 */
 
 #include "deep/volume.h"
-#ifndef CCL_NAMESPACE_BEGIN
-#  define CCL_NAMESPACE_BEGIN namespace ccl {
-#  define CCL_NAMESPACE_END }
-#endif
 #include "kernel/deep/density.h"
 
 #include <algorithm>
@@ -19,7 +15,9 @@
 #include <string>
 #include <unordered_set>
 
-namespace ccl::deep {
+CCL_NAMESPACE_BEGIN
+
+namespace deep {
 std::vector<IntervalSample> merge_surface_depths(const std::vector<IntervalSample> &source,
                                                  const double tolerance,
                                                  const double allowance,
@@ -156,7 +154,7 @@ std::vector<VolumeInterval> integrate_cubic_density(
   size_t count = 0;
   for (int pass = 0; pass < 2; ++pass) {
     for (const auto &s : segments) {
-      const DeepCubicDensity<double> curve = {
+      const KernelDeepCubicDensity<double> curve = {
           {s.optical_depth[0], s.optical_depth[1], s.optical_depth[2], s.optical_depth[3]}};
       if (deep_density_integral(curve, 1.0) == 0) {
         continue;
@@ -1626,4 +1624,6 @@ std::vector<IntervalSample> reconstruct_volume_ids(std::vector<VolumeCameraSampl
   return result;
 }
 
-}  // namespace ccl::deep
+}  // namespace deep
+
+CCL_NAMESPACE_END

@@ -10,7 +10,9 @@
 #include <stdexcept>
 #include <unordered_set>
 
-namespace ccl::deep {
+CCL_NAMESPACE_BEGIN
+
+namespace deep {
 namespace {
 
 /* Compensated summation keeps small weighted contributions visible. */
@@ -145,4 +147,6 @@ std::vector<SurfaceSample> reconstruct(const PixelLedger &pixel, const bool with
   return result;
 }
 
-}  // namespace ccl::deep
+}  // namespace deep
+
+CCL_NAMESPACE_END

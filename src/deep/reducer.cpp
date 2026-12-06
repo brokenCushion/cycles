@@ -16,7 +16,9 @@
 #  include <zstd.h>
 #endif
 
-namespace ccl::deep {
+CCL_NAMESPACE_BEGIN
+
+namespace deep {
 namespace {
 void seek(FILE *file, const uint64_t offset, const std::string &path)
 {
@@ -1370,4 +1372,6 @@ SurfaceAccumulator::Result SurfaceAccumulator::finish(
   return result;
 }
 
-}  // namespace ccl::deep
+}  // namespace deep
+
+CCL_NAMESPACE_END

@@ -146,7 +146,7 @@ KernelDeepResult KERNEL_FUNCTION_FULL_NAME(deep_surface)(const ThreadKernelGloba
 {
 #  ifdef KERNEL_STUB
   STUB_ASSERT(KERNEL_ARCH, deep_surface);
-  return {DEEP_FAILED, 0, DEEP_ERROR_STATE};
+  return {DEEP_STATUS_FAILED, 0, DEEP_ERROR_STATE};
 #  else
   *evaluations = 0;
   *fallbacks = 0;
@@ -174,11 +174,11 @@ KernelDeepResult KERNEL_FUNCTION_FULL_NAME(deep_surface)(const ThreadKernelGloba
     isect.object = OBJECT_NONE;
     isect.prim = PRIM_NONE;
     if (!scene_intersect(kg, &ray, PATH_RAY_VISIBILITY_CAMERA, &isect))
-      return {DEEP_COMPLETE, unsigned(count), DEEP_ERROR_NONE};
+      return {DEEP_STATUS_COMPLETE, unsigned(count), DEEP_ERROR_NONE};
     /* Test for a hit beyond the limit, so a complete chain exactly at capacity succeeds. */
     /* Static or motion (deforming / motion-blurred) triangles and curves. */
     if (!deep_surface_primitive(isect.type))
-      return {DEEP_FAILED, 0, DEEP_ERROR_PRIMITIVE};
+      return {DEEP_STATUS_FAILED, 0, DEEP_ERROR_PRIMITIVE};
     integrator_state_write_isect(state, &isect);
     integrator_state_write_ray(state, &ray);
     ShaderData sd{};
@@ -198,34 +198,34 @@ KernelDeepResult KERNEL_FUNCTION_FULL_NAME(deep_surface)(const ThreadKernelGloba
       continue;
     }
     if (count == max_events)
-      return {DEEP_FAILED, 0, DEEP_ERROR_CAPACITY};
+      return {DEEP_STATUS_FAILED, 0, DEEP_ERROR_CAPACITY};
     previous = isect;
     previous_backfacing = backfacing;
     surface_shader_eval<KERNEL_FEATURE_NODE_MASK_SURFACE & ~KERNEL_FEATURE_NODE_RAYTRACE>(
         kg, state, &sd, nullptr, state->path.visibility, state->path.flag);
     if (sd.runtime_flag & SR_CACHE_MISS)
-      return {DEEP_FAILED, 0, DEEP_ERROR_CACHE_MISS};
+      return {DEEP_STATUS_FAILED, 0, DEEP_ERROR_CACHE_MISS};
     const float3 transparency = spectrum_to_rgb(surface_shader_transparency(&sd));
     /* Scalar extinction only: never luminance, throughput or a sampled closure weight. */
     if (!isfinite(transparency.x) || !isfinite(transparency.y) || !isfinite(transparency.z) ||
         transparency.x < 0 || transparency.x > 1 || transparency.y != transparency.x ||
         transparency.z != transparency.x)
-      return {DEEP_FAILED, 0, DEEP_ERROR_EXTINCTION};
+      return {DEEP_STATUS_FAILED, 0, DEEP_ERROR_EXTINCTION};
     const float depth = deep_camera_depth_hit(
         kg->data.cam, kg->camera_motion.data, ray.time, ray.P, ray.D, isect.t);
     if (!isfinite(depth) || depth <= 0)
-      return {DEEP_FAILED, 0, DEEP_ERROR_DEPTH};
-    events[count] = {deep_event_pack(DEEP_SURFACE, isect.object), depth, depth, 1.0f - transparency.x, backfacing ? -1.0f : 1.0f};
+      return {DEEP_STATUS_FAILED, 0, DEEP_ERROR_DEPTH};
+    events[count] = {deep_event_pack(DEEP_EVENT_SURFACE, isect.object), depth, depth, 1.0f - transparency.x, backfacing ? -1.0f : 1.0f};
     if (trace)
       trace->write(trace->context, {1, isect.type, isect.prim,
           PRIMITIVE_UNPACK_SEGMENT(isect.type), isect.object, isect.u, isect.v, isect.t,
           backfacing ? -1.0f : 1.0f, depth, 1.0f - transparency.x});
     ++count;
     if (transparency.x == 0)
-      return {DEEP_COMPLETE, unsigned(count), DEEP_ERROR_NONE};
+      return {DEEP_STATUS_COMPLETE, unsigned(count), DEEP_ERROR_NONE};
     const float next = intersection_t_offset(isect.t);
     if (!(next > ray.tmin))
-      return {DEEP_FAILED, 0, DEEP_ERROR_PROGRESS};
+      return {DEEP_STATUS_FAILED, 0, DEEP_ERROR_PROGRESS};
     ray.tmin = next;
     ray.self.object = isect.object;
     ray.self.prim = isect.prim;

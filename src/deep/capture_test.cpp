@@ -18,7 +18,9 @@
 #include <thread>
 #include <type_traits>
 
-namespace ccl::deep {
+CCL_NAMESPACE_BEGIN
+
+namespace deep {
 struct CaptureTestAccess {
   static std::vector<KernelDeepEvent> events(const Capture &capture, int x, int y, int sample)
   {
@@ -44,7 +46,30 @@ struct CaptureTestAccess {
     capture.compression_ = level;
   }
 };
-}  // namespace ccl::deep
+}  // namespace deep
+
+CCL_NAMESPACE_END
+using ccl::DEEP_ERROR_CAPACITY;
+using ccl::DEEP_ERROR_DEPTH;
+using ccl::DEEP_ERROR_NONE;
+using ccl::DEEP_ERROR_STATE;
+using ccl::DEEP_EVENT_SURFACE;
+using ccl::DEEP_EVENT_VOLUME;
+using ccl::DEEP_EVENT_VOLUME_CUBIC;
+using ccl::DEEP_STATUS_ACTIVE;
+using ccl::DEEP_STATUS_COMPLETE;
+using ccl::DEEP_STATUS_EMPTY;
+using ccl::DEEP_STATUS_FAILED;
+using ccl::DEEP_STATUS_SKIPPED;
+using ccl::KernelDeepDensity;
+using ccl::KernelDeepEvent;
+using ccl::KernelDeepEventKind;
+using ccl::KernelDeepRecord;
+using ccl::KernelDeepResult;
+using ccl::deep_event_object;
+using ccl::deep_event_pack;
+using ccl::deep_object_count_valid;
+
 using ccl::deep::Capture;
 using ccl::deep::CaptureTestAccess;
 int run_reducer_tests();         /* reducer_test.cpp: online volume reduction. */
@@ -93,7 +118,7 @@ int main()
   {
     Capture replay(1, 3, 1, 4 * 1024 * 1024, 1, true);
     replay.retain_for_validation = true;
-    const KernelDeepEvent event{deep_event_pack(DEEP_SURFACE, 7), 2, 2, .5f, 1};
+    const KernelDeepEvent event{deep_event_pack(DEEP_EVENT_SURFACE, 7), 2, 2, .5f, 1};
     for (int y = 0; y < 3; ++y) {
       replay.record_events(0, y, 0, &event, 1);
     }
@@ -111,7 +136,7 @@ int main()
   for (const bool spill : {false, true}) {
     for (const int facing : {-1, 0, 1}) {
       Capture capture(1, 1, 1, 4 * 1024 * 1024, 1, spill);
-      const KernelDeepEvent event{deep_event_pack(DEEP_SURFACE, 7), 2, 2, .5f, float(facing)};
+      const KernelDeepEvent event{deep_event_pack(DEEP_EVENT_SURFACE, 7), 2, 2, .5f, float(facing)};
       capture.record_events(0, 0, 0, &event, 1);
       check(capture.finalize());
       const auto raw = capture.events(0, 0, 0);
@@ -127,14 +152,14 @@ int main()
       /* Reused scratch sees growing, shrinking and empty records. Unused
        * density slots must never leak from a previous cubic sample. */
       Capture capture(1, 1, 4, 32 * 1024 * 1024, 3, spill, false, true, true);
-      const KernelDeepEvent events[] = {{deep_event_pack(DEEP_VOLUME_CUBIC, 7), 1, 2, 0, 0},
-                                        {deep_event_pack(DEEP_SURFACE, 31), 3, 3, .25f, 0},
-                                        {deep_event_pack(DEEP_VOLUME, 42), 4, 5, 0, .2f}};
+      const KernelDeepEvent events[] = {{deep_event_pack(DEEP_EVENT_VOLUME_CUBIC, 7), 1, 2, 0, 0},
+                                        {deep_event_pack(DEEP_EVENT_SURFACE, 31), 3, 3, .25f, 0},
+                                        {deep_event_pack(DEEP_EVENT_VOLUME, 42), 4, 5, 0, .2f}};
       const KernelDeepDensity density[] = {{{.1f, .1f, .1f, .1f}, 1, 2}, {}, {}};
-      capture.record_sample(0, 0, 0, {DEEP_COMPLETE, 3, DEEP_ERROR_NONE}, events, density);
+      capture.record_sample(0, 0, 0, {DEEP_STATUS_COMPLETE, 3, DEEP_ERROR_NONE}, events, density);
       capture.record_events(0, 0, 1, nullptr, 0);
       capture.record_events(0, 0, 2, events + 2, 1);
-      capture.record_sample(0, 0, 3, {DEEP_COMPLETE, 1, DEEP_ERROR_NONE}, events, density);
+      capture.record_sample(0, 0, 3, {DEEP_STATUS_COMPLETE, 1, DEEP_ERROR_NONE}, events, density);
       check(capture.finalize());
       auto check_objects = [&] {
         const int counts[] = {3, 0, 1, 1};
@@ -184,7 +209,7 @@ int main()
           continue;
         }
         const float z = 1 + float(identity) / 1024;
-        const KernelDeepEvent events[] = {{DEEP_SURFACE, z, z, .25f, 0}};
+        const KernelDeepEvent events[] = {{DEEP_EVENT_SURFACE, z, z, .25f, 0}};
         for (Capture *capture : {&memory, &disk}) {
           capture->record_events(x, y, sample, events, identity % 5 ? 1 : 0);
         }
@@ -227,7 +252,7 @@ int main()
       std::vector<KernelDeepEvent> events(8192);
       for (size_t i = 0; i < events.size(); ++i) {
         events[i] = {
-            deep_event_pack(DEEP_VOLUME, int(i % 64)), float(i + 1), float(i + 2), 0, .001f};
+            deep_event_pack(DEEP_EVENT_VOLUME, int(i % 64)), float(i + 1), float(i + 2), 0, .001f};
       }
       for (int y = 0; y < 130; ++y) {
         for (int x = 0; x < 4; ++x) {
@@ -290,7 +315,7 @@ int main()
       Capture expanded(1, 1, 1, size_t(64) * 1024 * 1024, 8192, true, false, true, true);
       std::vector<KernelDeepEvent> events(8192);
       for (size_t i = 0; i < events.size(); ++i) {
-        events[i] = {DEEP_VOLUME, float(i + 1), float(i + 2), 0, .0001f};
+        events[i] = {DEEP_EVENT_VOLUME, float(i + 1), float(i + 2), 0, .0001f};
       }
       expanded.record_events(0, 0, 0, events.data(), int(events.size()));
       check(expanded.finalize());
@@ -303,9 +328,9 @@ int main()
       std::vector<KernelDeepEvent> first(events.size()), offset(events.size());
       double tau_first = 0, tau_offset = 0;
       for (size_t i = 0; i < offset.size(); ++i) {
-        first[i] = {DEEP_VOLUME, float(i + 1), float(i + 2), 0, .0001f * float(1 + i % 7)};
+        first[i] = {DEEP_EVENT_VOLUME, float(i + 1), float(i + 2), 0, .0001f * float(1 + i % 7)};
         offset[i] = {
-            DEEP_VOLUME, float(i) + 1.5f, float(i) + 2.5f, 0, .0001f * float(1 + (i + 3) % 5)};
+            DEEP_EVENT_VOLUME, float(i) + 1.5f, float(i) + 2.5f, 0, .0001f * float(1 + (i + 3) % 5)};
         tau_first += double(first[i].optical_depth);
         tau_offset += double(offset[i].optical_depth);
       }
@@ -345,8 +370,8 @@ int main()
       for (int x = 0; x < 3; ++x) {
         for (int i = 0; i < counts[x]; ++i) {
           const KernelDeepEvent ray[] = {
-              {DEEP_VOLUME, 2, 8, 0, .05f + (i % 11) * .01f},
-              {DEEP_SURFACE, 4 + (i % 4) * .01f, 4 + (i % 4) * .01f, .3f, 0}};
+              {DEEP_EVENT_VOLUME, 2, 8, 0, .05f + (i % 11) * .01f},
+              {DEEP_EVENT_SURFACE, 4 + (i % 4) * .01f, 4 + (i % 4) * .01f, .3f, 0}};
           mixed.record_events(x, 0, i, ray, i % 5 ? (i % 2 ? 2 : 1) : 0);
         }
         mixed.set_population(x, 0, counts[x]);
@@ -381,10 +406,10 @@ int main()
         check(batched.value(x, 0, 0) == float(x + 1));
       }
       Capture occluded(1, 1, 1, 32 * 1024 * 1024, 4, true, false, true, true);
-      const KernelDeepEvent hidden[] = {{DEEP_SURFACE, 3, 3, 1, 0},
-                                        {DEEP_VOLUME, 1, 5, 0, 2},
-                                        {DEEP_VOLUME, 6, 7, 0, 1},
-                                        {DEEP_SURFACE, 8, 8, .5f, 0}};
+      const KernelDeepEvent hidden[] = {{DEEP_EVENT_SURFACE, 3, 3, 1, 0},
+                                        {DEEP_EVENT_VOLUME, 1, 5, 0, 2},
+                                        {DEEP_EVENT_VOLUME, 6, 7, 0, 1},
+                                        {DEEP_EVENT_SURFACE, 8, 8, .5f, 0}};
       occluded.record_events(0, 0, 0, hidden, 4);
       const auto visible = occluded.volume_sample(0, 0, 0);
       check(visible.camera.events.size() == 1 && visible.intervals.size() == 1);
@@ -423,16 +448,16 @@ int main()
       Capture disk(33, 1, 17, 128 * 1024 * 1024, 65, true, false, true, true);
       std::vector<KernelDeepEvent> events(65);
       std::vector<KernelDeepDensity> density(65);
-      events[0] = {DEEP_SURFACE, 1, 1, .25f, 0};
+      events[0] = {DEEP_EVENT_SURFACE, 1, 1, .25f, 0};
       for (unsigned i = 1; i < 65; ++i) {
-        events[i] = {DEEP_VOLUME_CUBIC, float(i), float(i + 1), 0, 0};
+        events[i] = {DEEP_EVENT_VOLUME_CUBIC, float(i), float(i + 1), 0, 0};
         density[i] = {{.001f, .001f, .001f, .001f}, double(i), double(i + 1)};
       }
       for (int sample = 0; sample < 17; ++sample) {
         for (int x = 32; x >= 0; --x) {
           for (Capture *capture : {&memory, &disk}) {
             capture->record_sample(
-                x, 0, sample, {DEEP_COMPLETE, 65, DEEP_ERROR_NONE}, events.data(), density.data());
+                x, 0, sample, {DEEP_STATUS_COMPLETE, 65, DEEP_ERROR_NONE}, events.data(), density.data());
           }
         }
       }
@@ -453,7 +478,7 @@ int main()
       }
       check(disk.value(0, 0, 0) == 65);
       disk.record_sample(
-          0, 0, 0, {DEEP_COMPLETE, 65, DEEP_ERROR_NONE}, events.data(), density.data());
+          0, 0, 0, {DEEP_STATUS_COMPLETE, 65, DEEP_ERROR_NONE}, events.data(), density.data());
       check(!disk.finalize());
       for (bool spill : {false, true}) {
         Capture thin(1, 1, 1, 16 * 1024 * 1024, 1, spill, false, true, true);
@@ -462,10 +487,10 @@ int main()
         /* The sparse index is not zero-filled up front. */
         const uint64_t zero_fill = spill && !thin.spill_index_sparse() ? initial_io.file_bytes : 0;
         check(initial_io.write_bytes == zero_fill);
-        const KernelDeepEvent thin_event{DEEP_VOLUME_CUBIC, 1000, 1000, 0, 0};
+        const KernelDeepEvent thin_event{DEEP_EVENT_VOLUME_CUBIC, 1000, 1000, 0, 0};
         const KernelDeepDensity thin_density{{1e-8f, 1e-8f, 1e-8f, 1e-8f}, 1000, 1000 + 1e-8};
         thin.record_sample(
-            0, 0, 0, {DEEP_COMPLETE, 1, DEEP_ERROR_NONE}, &thin_event, &thin_density);
+            0, 0, 0, {DEEP_STATUS_COMPLETE, 1, DEEP_ERROR_NONE}, &thin_event, &thin_density);
         check(thin.finalize());
         const auto captured_io = thin.spill_statistics();
         const auto thin_sample = thin.volume_sample(0, 0, 0);
@@ -483,12 +508,12 @@ int main()
         check(thin_sample.intervals[0].front == thin_density.front &&
               thin_sample.intervals[0].back == thin_density.back);
         Capture varying(1, 1, 2, 16 * 1024 * 1024, 2, spill, false, true, true);
-        const KernelDeepEvent cell{DEEP_VOLUME_CUBIC, 1, 2, 0, 0};
+        const KernelDeepEvent cell{DEEP_EVENT_VOLUME_CUBIC, 1, 2, 0, 0};
         const KernelDeepDensity curve{{0, .0001f, .0002f, 0}, 1, 2};
-        varying.record_sample(0, 0, 0, {DEEP_COMPLETE, 1, DEEP_ERROR_NONE}, &cell, &curve);
+        varying.record_sample(0, 0, 0, {DEEP_STATUS_COMPLETE, 1, DEEP_ERROR_NONE}, &cell, &curve);
         check(!varying.volume_sample(0, 0, 0).intervals.empty());
         /* Resume appending after reading a partial final event cache page. */
-        varying.record_sample(0, 0, 1, {DEEP_COMPLETE, 1, DEEP_ERROR_NONE}, &cell, &curve);
+        varying.record_sample(0, 0, 1, {DEEP_STATUS_COMPLETE, 1, DEEP_ERROR_NONE}, &cell, &curve);
         check(varying.finalize());
         const auto reconstructed = varying.reconstruct_volume_pixel(0, 0);
         for (int probe = 0; probe <= 100; ++probe) {
@@ -499,12 +524,12 @@ int main()
           check(std::abs(interval_transmittance(reconstructed, 1 + u) - std::exp(-tau)) < 3e-7);
         }
         Capture missing(1, 1, 1, 16 * 1024 * 1024, 65, spill, false, true, true);
-        missing.record_sample(0, 0, 0, {DEEP_COMPLETE, 65, DEEP_ERROR_NONE}, events.data());
+        missing.record_sample(0, 0, 0, {DEEP_STATUS_COMPLETE, 65, DEEP_ERROR_NONE}, events.data());
         check(!missing.finalize());
         Capture invalid(1, 1, 1, 16 * 1024 * 1024, 65, spill, false, true, true);
         density[1].optical_depth[2] = -1;
         invalid.record_sample(
-            0, 0, 0, {DEEP_COMPLETE, 65, DEEP_ERROR_NONE}, events.data(), density.data());
+            0, 0, 0, {DEEP_STATUS_COMPLETE, 65, DEEP_ERROR_NONE}, events.data(), density.data());
         check(!invalid.finalize());
       }
     }
@@ -591,13 +616,13 @@ int main()
               for (int i = 0; i < count; ++i) {
                 const float length = .01f + float(random() % 1000) / 4000;
                 if (i % 10 == 0) {
-                  events[i] = {deep_event_pack(DEEP_VOLUME_CUBIC, i % 5), z, z + length, 0, 0};
+                  events[i] = {deep_event_pack(DEEP_EVENT_VOLUME_CUBIC, i % 5), z, z + length, 0, 0};
                   density[i] = {{.01f * (i % 7), .02f, .003f * (i % 3), .01f},
                                 double(z),
                                 double(z + length)};
                 }
                 else {
-                  events[i] = {deep_event_pack(DEEP_VOLUME, i % 5),
+                  events[i] = {deep_event_pack(DEEP_EVENT_VOLUME, i % 5),
                                z,
                                z + length,
                                0,
@@ -609,7 +634,7 @@ int main()
                 capture->record_sample(x,
                                        y,
                                        sample,
-                                       {DEEP_COMPLETE, unsigned(count), DEEP_ERROR_NONE},
+                                       {DEEP_STATUS_COMPLETE, unsigned(count), DEEP_ERROR_NONE},
                                        events.data(),
                                        density.data());
               }
@@ -756,7 +781,7 @@ int main()
                     root.string());
         std::vector<KernelDeepEvent> deep(64);
         for (int i = 0; i < 64; ++i) {
-          deep[i] = {DEEP_SURFACE, float(i + 1), float(i + 1), .5f, 0};
+          deep[i] = {DEEP_EVENT_SURFACE, float(i + 1), float(i + 1), .5f, 0};
         }
         for (int x = 0; x < 64; ++x) {
           for (int sample = 0; sample < 128; ++sample) {
@@ -909,7 +934,7 @@ int main()
     check(miss.finalize());
     check(miss.reconstruct_pixel(0, 0).empty());
     Capture chains(1, 1, 2, chain_bytes, 2);
-    const KernelDeepEvent stack[] = {{DEEP_SURFACE, 2, 2, .25f, 0}, {DEEP_SURFACE, 8, 8, .5f, 0}};
+    const KernelDeepEvent stack[] = {{DEEP_EVENT_SURFACE, 2, 2, .25f, 0}, {DEEP_EVENT_SURFACE, 8, 8, .5f, 0}};
     chains.record_events(0, 0, 0, stack, 2);
     check(!chains.finalize());
     chains.record_events(0, 0, 1, nullptr, 0);
@@ -923,7 +948,7 @@ int main()
     rejects([] { Capture c(1, 1, 1, 1000, 65); });
     for (const float alpha : {-1.f, 1.1f, std::numeric_limits<float>::quiet_NaN()}) {
       Capture c(1, 1, 1, single_record_bytes, 1);
-      const KernelDeepEvent event[] = {{DEEP_SURFACE, 2, 2, alpha, 0}};
+      const KernelDeepEvent event[] = {{DEEP_EVENT_SURFACE, 2, 2, alpha, 0}};
       c.record_events(0, 0, 0, event, 1);
       check(!c.finalize());
     }
@@ -937,8 +962,8 @@ int main()
     p = overflow.reconstruct_pixel(0, 0);
     check(p.size() == 1 && p[0].depth == 2 && p[0].alpha == .625);
     /* Invalid input is rejected before merging, never merged into validity. */
-    const KernelDeepEvent invalid_stack[] = {{DEEP_SURFACE, 2, 2, 1.1f, 0},
-                                             {DEEP_SURFACE, 8, 8, 2, 0}};
+    const KernelDeepEvent invalid_stack[] = {{DEEP_EVENT_SURFACE, 2, 2, 1.1f, 0},
+                                             {DEEP_EVENT_SURFACE, 8, 8, 2, 0}};
     Capture invalid_overflow(1, 1, 1, single_record_bytes, 1);
     invalid_overflow.record_events(0, 0, 0, invalid_stack, 2);
     check(!invalid_overflow.finalize());
@@ -948,10 +973,10 @@ int main()
        * the most similar extinction merge first, keeping their summed optical
        * depth, so transmittance at every kept boundary is exact. Under the
        * capacity the same events are stored unchanged. */
-      const KernelDeepEvent spans[] = {{deep_event_pack(DEEP_VOLUME, 3), 2, 3, 0, .1f},
-                                       {deep_event_pack(DEEP_VOLUME, 3), 3, 4, 0, .1f},
-                                       {deep_event_pack(DEEP_VOLUME, 3), 4, 5, 0, 2},
-                                       {deep_event_pack(DEEP_VOLUME, 3), 5, 6, 0, 2.1f}};
+      const KernelDeepEvent spans[] = {{deep_event_pack(DEEP_EVENT_VOLUME, 3), 2, 3, 0, .1f},
+                                       {deep_event_pack(DEEP_EVENT_VOLUME, 3), 3, 4, 0, .1f},
+                                       {deep_event_pack(DEEP_EVENT_VOLUME, 3), 4, 5, 0, 2},
+                                       {deep_event_pack(DEEP_EVENT_VOLUME, 3), 5, 6, 0, 2.1f}};
       Capture fits(1, 1, 1, 8 * 1024 * 1024, 4, false, false, true);
       fits.record_events(0, 0, 0, spans, 4);
       check(fits.finalize() && fits.event_merged_samples == 0);
@@ -971,18 +996,18 @@ int main()
       check(std::abs(intervals[0].optical_depth - (double(.1f) + double(.1f))) < 1e-7);
       check(std::abs(intervals[1].optical_depth - (2 + double(2.1f))) < 1e-6);
       Capture staged(1, 1, 1, 8 * 1024 * 1024, 2, false, false, true);
-      staged.record_sample(0, 0, 0, {DEEP_COMPLETE, 4, DEEP_ERROR_NONE}, spans, nullptr, true);
+      staged.record_sample(0, 0, 0, {DEEP_STATUS_COMPLETE, 4, DEEP_ERROR_NONE}, spans, nullptr, true);
       check(staged.finalize() && staged.event_merged_samples == 1);
       const auto replayed = staged.volume_sample(0, 0, 0).intervals;
       check(replayed.size() == 2 && replayed[0].front == 2 && replayed[0].back == 5 &&
             replayed[1].front == 5 && replayed[1].back == 6);
       check(std::abs(replayed[0].optical_depth - (2 + 2 * double(.1f))) < 1e-6);
       /* Different objects and gaps never merge; surfaces then merge instead. */
-      const KernelDeepEvent apart[] = {{deep_event_pack(DEEP_VOLUME, 1), 2, 3, 0, .1f},
-                                       {deep_event_pack(DEEP_VOLUME, 2), 3, 4, 0, .1f},
-                                       {deep_event_pack(DEEP_VOLUME, 2), 5, 6, 0, .1f},
-                                       {deep_event_pack(DEEP_SURFACE, 4), 7, 7, .5f, 1},
-                                       {deep_event_pack(DEEP_SURFACE, 4), 7.5f, 7.5f, .5f, -1}};
+      const KernelDeepEvent apart[] = {{deep_event_pack(DEEP_EVENT_VOLUME, 1), 2, 3, 0, .1f},
+                                       {deep_event_pack(DEEP_EVENT_VOLUME, 2), 3, 4, 0, .1f},
+                                       {deep_event_pack(DEEP_EVENT_VOLUME, 2), 5, 6, 0, .1f},
+                                       {deep_event_pack(DEEP_EVENT_SURFACE, 4), 7, 7, .5f, 1},
+                                       {deep_event_pack(DEEP_EVENT_SURFACE, 4), 7.5f, 7.5f, .5f, -1}};
       Capture surfaces(1, 1, 1, 8 * 1024 * 1024, 4, false, false, true);
       surfaces.record_events(0, 0, 0, apart, 5);
       check(surfaces.finalize() && surfaces.event_merged_samples == 1);
@@ -995,30 +1020,30 @@ int main()
       check(!stuck.finalize() && stuck.event_merged_samples == 0);
     }
     for (const bool spill : {false, true}) {
-      for (const KernelDeepResult invalid : {KernelDeepResult{DEEP_EMPTY, 0, DEEP_ERROR_NONE},
-                                             KernelDeepResult{DEEP_ACTIVE, 0, DEEP_ERROR_NONE},
-                                             KernelDeepResult{DEEP_FAILED, 0, DEEP_ERROR_CAPACITY},
-                                             KernelDeepResult{DEEP_COMPLETE, 0, DEEP_ERROR_DEPTH},
-                                             KernelDeepResult{DEEP_SKIPPED, 1, DEEP_ERROR_NONE},
-                                             KernelDeepResult{DEEP_SKIPPED, 0, DEEP_ERROR_STATE}})
+      for (const KernelDeepResult invalid : {KernelDeepResult{DEEP_STATUS_EMPTY, 0, DEEP_ERROR_NONE},
+                                             KernelDeepResult{DEEP_STATUS_ACTIVE, 0, DEEP_ERROR_NONE},
+                                             KernelDeepResult{DEEP_STATUS_FAILED, 0, DEEP_ERROR_CAPACITY},
+                                             KernelDeepResult{DEEP_STATUS_COMPLETE, 0, DEEP_ERROR_DEPTH},
+                                             KernelDeepResult{DEEP_STATUS_SKIPPED, 1, DEEP_ERROR_NONE},
+                                             KernelDeepResult{DEEP_STATUS_SKIPPED, 0, DEEP_ERROR_STATE}})
       {
         Capture c(1, 1, 1, 4 * 1024 * 1024, 1, spill);
         c.record_sample(0, 0, 0, invalid, nullptr);
-        c.record_sample(0, 0, 0, {DEEP_COMPLETE, 0, DEEP_ERROR_NONE}, nullptr);
+        c.record_sample(0, 0, 0, {DEEP_STATUS_COMPLETE, 0, DEEP_ERROR_NONE}, nullptr);
         check(!c.finalize());
         rejects([&] { c.reconstruct_pixel(0, 0); });
       }
       Capture skipped(1, 1, 1, 4 * 1024 * 1024, 1, spill);
-      skipped.record_sample(0, 0, 0, {DEEP_SKIPPED, 0, DEEP_ERROR_NONE}, nullptr);
+      skipped.record_sample(0, 0, 0, {DEEP_STATUS_SKIPPED, 0, DEEP_ERROR_NONE}, nullptr);
       check(!skipped.finalize());
-      skipped.record_sample(0, 0, 0, {DEEP_COMPLETE, 0, DEEP_ERROR_NONE}, nullptr);
+      skipped.record_sample(0, 0, 0, {DEEP_STATUS_COMPLETE, 0, DEEP_ERROR_NONE}, nullptr);
       check(skipped.finalize() && skipped.reconstruct_pixel(0, 0).empty());
       for (const KernelDeepEvent invalid :
-           {KernelDeepEvent{deep_event_pack(DEEP_SURFACE, -2), 2, 2, .5f, 0},
-            KernelDeepEvent{DEEP_SURFACE, 2, 3, .5f, 0},
-            KernelDeepEvent{DEEP_SURFACE, 2, 2, .5f, 2},
-            KernelDeepEvent{DEEP_VOLUME, 2, 2, 0, 1},
-            KernelDeepEvent{DEEP_VOLUME, 2, 3, .5f, 1},
+           {KernelDeepEvent{deep_event_pack(DEEP_EVENT_SURFACE, -2), 2, 2, .5f, 0},
+            KernelDeepEvent{DEEP_EVENT_SURFACE, 2, 3, .5f, 0},
+            KernelDeepEvent{DEEP_EVENT_SURFACE, 2, 2, .5f, 2},
+            KernelDeepEvent{DEEP_EVENT_VOLUME, 2, 2, 0, 1},
+            KernelDeepEvent{DEEP_EVENT_VOLUME, 2, 3, .5f, 1},
             KernelDeepEvent{KernelDeepEventKind(99), 2, 3, 0, 1}})
       {
         Capture c(1, 1, 1, 8 * 1024 * 1024, 1, spill, false, true);
@@ -1026,12 +1051,12 @@ int main()
         check(!c.finalize());
       }
       Capture surface_only(1, 1, 1, 4 * 1024 * 1024, 1, spill);
-      const KernelDeepEvent medium{DEEP_VOLUME, 2, 3, 0, 1};
+      const KernelDeepEvent medium{DEEP_EVENT_VOLUME, 2, 3, 0, 1};
       surface_only.record_events(0, 0, 0, &medium, 1);
       check(!surface_only.finalize());
       Capture volume(1, 1, 2, 8 * 1024 * 1024, 3, spill, false, true);
       const KernelDeepEvent intervals[] = {
-          {DEEP_VOLUME, 2, 8, 0, 1.8f}, {DEEP_SURFACE, 5, 5, .5f, 0}, {DEEP_VOLUME, 4, 9, 0, 1}};
+          {DEEP_EVENT_VOLUME, 2, 8, 0, 1.8f}, {DEEP_EVENT_SURFACE, 5, 5, .5f, 0}, {DEEP_EVENT_VOLUME, 4, 9, 0, 1}};
       volume.record_events(0, 0, 0, intervals, 3);
       check(!volume.finalize());
       volume.record_events(0, 0, 1, nullptr, 0);
@@ -1081,8 +1106,8 @@ int main()
         for (int x = 256; x >= 0; --x) {
           for (int sample = first; sample < first + 8; ++sample) {
             const float z = 1 + float(x * 128 + sample) / 1024;
-            const KernelDeepEvent events[] = {{DEEP_SURFACE, z, z, .25f, 0},
-                                              {DEEP_SURFACE, z + 1, z + 1, .5f, 0}};
+            const KernelDeepEvent events[] = {{DEEP_EVENT_SURFACE, z, z, .25f, 0},
+                                              {DEEP_EVENT_SURFACE, z + 1, z + 1, .5f, 0}};
             for (Capture *capture : {&memory, &disk}) {
               capture->record_events(x, 0, sample, events, 2);
             }
@@ -1109,7 +1134,7 @@ int main()
       /* Adaptive volume mixtures normalize by each pixel's accepted population,
        * including misses, rather than the configured maximum sample count. */
       Capture adaptive_volume(2, 1, 4, 128 * 1024 * 1024, 4, spill, true, true);
-      const KernelDeepEvent medium[] = {{DEEP_VOLUME, 1, 2, 0, 1}};
+      const KernelDeepEvent medium[] = {{DEEP_EVENT_VOLUME, 1, 2, 0, 1}};
       for (int x = 0; x < 2; ++x) {
         const int population = x ? 3 : 1;
         adaptive_volume.record_events(x, 0, 0, medium, 1);
@@ -1131,9 +1156,9 @@ int main()
     }
     for (const bool spill : {false, true}) {
       Capture compressed(1, 1, 1, 64 * 1024 * 1024, 4, spill, false, true, true, 1, 1e-4f);
-      const KernelDeepEvent event{DEEP_VOLUME, 1e8f, 1e8f, 0, .125f};
+      const KernelDeepEvent event{DEEP_EVENT_VOLUME, 1e8f, 1e8f, 0, .125f};
       const KernelDeepDensity density{{.125f, 1e-10f, 0, 0}, 1e8, 1e8 + 1};
-      compressed.record_sample(0, 0, 0, {DEEP_COMPLETE, 1, DEEP_ERROR_NONE}, &event, &density);
+      compressed.record_sample(0, 0, 0, {DEEP_STATUS_COMPLETE, 1, DEEP_ERROR_NONE}, &event, &density);
       check(compressed.finalize());
       const auto sample = compressed.volume_sample(0, 0, 0);
       check(sample.intervals.size() == 1);

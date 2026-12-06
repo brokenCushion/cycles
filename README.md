@@ -60,5 +60,12 @@ development. The project maintainers are responsible for the implementation,
 review, and validation. We check exact same-device render comparisons, numerical
 visibility bounds, and renderer tests on CPU and GPU. [Architecture](docs/deep/ARCHITECTURE.md) · [Validation and archived results](docs/deep/VALIDATION.md) · [Developer guides](docs/development/README.md)
 
-The software is licensed under [Apache 2.0](LICENSE). The screenshot shows
-**Scanlands** by **Piotr Krynski**, distributed under CC BY-SA. [Scene and image terms](https://github.com/brokenCushion/cycles/blob/archive/pre-release-2026-11/docs/deep/evidence/README.md#scene-attribution-and-image-license)
+The software is licensed under [Apache 2.0](LICENSE).
+
+## Showcase credits
+
+The screenshot shows Scanlands. [Scene and image terms](https://github.com/brokenCushion/cycles/blob/archive/pre-release-2026-11/docs/deep/evidence/README.md#scene-attribution-and-image-license)
+
+- **The Junk Shop** by Alex Treviño, original concept by Anaïs Maamar. The Blender 2.81 splash scene is licensed under [CC BY](https://creativecommons.org/licenses/by/4.0/). For this showcase, we added JangaFX’s Grenade Dust Impact VDB and changed the render settings.
+- **Scanlands** by Piotr Krynski. The Blender 3.3 splash scene is licensed under [CC BY-SA](https://creativecommons.org/licenses/by-sa/4.0/).
+- VDBs courtesy of JangaFX (CC0). **Cloud Pack** provides the landscape clouds and **Grenade Dust Impact** provides the Junk Shop dust. [Free VDB assets](https://jangafx.com/software/embergen/download/free-vdb-animations) · [CC0 licence](https://creativecommons.org/publicdomain/zero/1.0/)

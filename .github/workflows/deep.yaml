@@ -34,6 +34,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - name: Install test dependencies
+        run: python -m pip install --quiet numpy
       - name: Run tests
         run: |
           set -e
@@ -128,6 +130,7 @@ jobs:
       - name: CPU deep render check
         run: |
           python -m pip install --quiet numpy OpenImageIO
+          export LD_LIBRARY_PATH="$GITHUB_WORKSPACE/install/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
           mkdir -p render
           ./install/cycles --background --device CPU --threads 4 --width 64 --height 48 --samples 16 \
             --output render/beauty.exr --deep-output render/scene.deep.exr --deep-error 0.001 \

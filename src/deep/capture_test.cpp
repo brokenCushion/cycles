@@ -549,9 +549,9 @@ int main()
         return n;
       };
       {
-        Capture directed(3,
-                         5,
-                         2,
+        Capture directed(1,
+                         1,
+                         1,
                          32 * 1024 * 1024,
                          2,
                          true,
@@ -564,11 +564,16 @@ int main()
                          false,
                          root.string());
         check(directed.spill_directory() == root.string());
-        check(spill_files() == 2 * 5);  // One index and one stream file per one-row band.
-        /* Delete-on-close files are not visible to other openers. */
-        check(spill_files() > 0);
+        const KernelDeepEvent event{DEEP_EVENT_SURFACE, 2, 2, .5f, 0};
+        directed.record_sample(0, 0, 0, {DEEP_STATUS_COMPLETE, 1, DEEP_ERROR_NONE}, &event);
+        check(directed.finalize());
+        const auto written = directed.spill_statistics();
+        check(written.index_bytes > 0 && written.event_file_bytes > 0);
+        const auto stored = CaptureTestAccess::events(directed, 0, 0, 0);
+        check(stored.size() == 1 && std::memcmp(stored.data(), &event, sizeof(event)) == 0);
+        check(directed.spill_statistics().read_bytes > written.read_bytes);
       }
-      check(spill_files() == 0);
+      check(fs::is_empty(root));
       rejects([&] {
         Capture missing(1,
                         1,

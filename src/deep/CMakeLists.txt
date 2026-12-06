@@ -77,21 +77,17 @@ if(WITH_CYCLES_DEEP_EXR_TESTS OR WITH_CYCLES_DEEP)
     target_link_libraries(cycles_deep_density_test PRIVATE cycles_deep_exr)
     add_test(NAME cycles_deep_density
       COMMAND cycles_deep_density_test ${CMAKE_CURRENT_BINARY_DIR}/density-fixtures)
-    if(WIN32 AND CMAKE_VERSION VERSION_LESS 3.21)
-      message(FATAL_ERROR "Deep EXR Windows test DLL staging requires CMake 3.21+")
-    endif()
-    foreach(deep_test cycles_deep_exr_test cycles_deep_production_test cycles_deep_volume_test cycles_deep_density_test)
-      if(WIN32)
+    if(WIN32)
+      if(CMAKE_VERSION VERSION_LESS 3.21)
+        message(FATAL_ERROR "Deep EXR Windows test DLL staging requires CMake 3.21+")
+      endif()
+      foreach(deep_test cycles_deep_exr_test cycles_deep_production_test cycles_deep_volume_test cycles_deep_density_test)
         add_custom_command(TARGET ${deep_test} POST_BUILD
           COMMAND ${CMAKE_COMMAND} -E copy_if_different
             $<TARGET_RUNTIME_DLLS:${deep_test}> $<TARGET_FILE_DIR:${deep_test}>
           COMMAND_EXPAND_LISTS)
-      elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND PLATFORM_BUNDLED_LIBRARY_DIRS)
-        # DT_RPATH also reaches indirect dependencies such as OpenEXR's Imath.
-        set_property(TARGET ${deep_test} APPEND PROPERTY BUILD_RPATH ${PLATFORM_BUNDLED_LIBRARY_DIRS})
-        set_property(TARGET ${deep_test} APPEND_STRING PROPERTY LINK_FLAGS " -Wl,--disable-new-dtags")
-      endif()
-    endforeach()
+      endforeach()
+    endif()
     add_test(NAME cycles_deep_exr
       COMMAND cycles_deep_exr_test ${CMAKE_CURRENT_BINARY_DIR}/fixtures)
   endif()

@@ -125,7 +125,9 @@ jobs:
         run: cmake --build build --target install --parallel "$(nproc)"
 
       - name: Deep unit tests
-        run: ctest --test-dir build --output-on-failure -R "cycles_deep|cycles_version"
+        run: |
+          export LD_LIBRARY_PATH="$GITHUB_WORKSPACE/install/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+          ctest --test-dir build --output-on-failure -R "cycles_deep|cycles_version"
 
       - name: CPU deep render check
         run: |

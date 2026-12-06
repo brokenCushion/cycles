@@ -6,7 +6,7 @@ Source and dependency pins for reproducing this fork:
 | --- | --- |
 | Original standalone Cycles | `a456b761034dda42c32eef9f4aae0fa5a5c9f604` |
 | Windows libraries | `60d6e96b917568278d400a4024c98da0fb777338` |
-| Blender host | See [Blender build guide](BLENDER.md). |
+| Blender host | See [Blender build guide](../deep/BLENDER.md). |
 
 Initial Windows qualification used MSVC 19.44 / Visual Studio 2022, SDK
 10.0.22621.0 and CMake 3.31.2. Libraries include OpenEXR 3.4.10,

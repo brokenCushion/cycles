@@ -1,0 +1,56 @@
+# SPDX-License-Identifier: Apache-2.0
+
+import Gaffer
+import GafferImage
+import imath
+
+Gaffer.Metadata.registerValue( parent, "serialiser:milestoneVersion", 1, persistent=False )
+Gaffer.Metadata.registerValue( parent, "serialiser:majorVersion", 7, persistent=False )
+Gaffer.Metadata.registerValue( parent, "serialiser:minorVersion", 2, persistent=False )
+Gaffer.Metadata.registerValue( parent, "serialiser:patchVersion", 0, persistent=False )
+
+__children = {}
+
+__children["ReadDeep"] = GafferImage.ImageReader( "ReadDeep" )
+parent.addChild( __children["ReadDeep"] )
+__children["ReadDeep"].addChild( Gaffer.V2fPlug( "__uiPosition", defaultValue = imath.V2f( -21, 14 ), flags = Gaffer.Plug.Flags.Default | Gaffer.Plug.Flags.Dynamic, ) )
+__children["ReadBeauty"] = GafferImage.ImageReader( "ReadBeauty" )
+parent.addChild( __children["ReadBeauty"] )
+__children["ReadBeauty"].addChild( Gaffer.V2fPlug( "__uiPosition", defaultValue = imath.V2f( 20, 14 ), flags = Gaffer.Plug.Flags.Default | Gaffer.Plug.Flags.Dynamic, ) )
+__children["FlattenDeepAlpha"] = GafferImage.DeepToFlat( "FlattenDeepAlpha" )
+parent.addChild( __children["FlattenDeepAlpha"] )
+__children["FlattenDeepAlpha"].addChild( Gaffer.V2fPlug( "__uiPosition", defaultValue = imath.V2f( -6, 4 ), flags = Gaffer.Plug.Flags.Default | Gaffer.Plug.Flags.Dynamic, ) )
+__children["MaxBeautyAndDeepAlpha"] = GafferImage.Merge( "MaxBeautyAndDeepAlpha" )
+parent.addChild( __children["MaxBeautyAndDeepAlpha"] )
+__children["MaxBeautyAndDeepAlpha"]["in"].resize( 3 )
+__children["MaxBeautyAndDeepAlpha"].addChild( Gaffer.V2fPlug( "__uiPosition", defaultValue = imath.V2f( 8, -5 ), flags = Gaffer.Plug.Flags.Default | Gaffer.Plug.Flags.Dynamic, ) )
+__children["GuardBeautyAlpha"] = GafferImage.CopyChannels( "GuardBeautyAlpha" )
+parent.addChild( __children["GuardBeautyAlpha"] )
+__children["GuardBeautyAlpha"]["in"].resize( 3 )
+__children["GuardBeautyAlpha"].addChild( Gaffer.V2fPlug( "__uiPosition", defaultValue = imath.V2f( 20, -14 ), flags = Gaffer.Plug.Flags.Default | Gaffer.Plug.Flags.Dynamic, ) )
+__children["GuardedDeepRecolor"] = GafferImage.DeepRecolor( "GuardedDeepRecolor" )
+parent.addChild( __children["GuardedDeepRecolor"] )
+__children["GuardedDeepRecolor"].addChild( Gaffer.V2fPlug( "__uiPosition", defaultValue = imath.V2f( -2, -24 ), flags = Gaffer.Plug.Flags.Default | Gaffer.Plug.Flags.Dynamic, ) )
+__children["Preview"] = GafferImage.DeepToFlat( "Preview" )
+parent.addChild( __children["Preview"] )
+__children["Preview"].addChild( Gaffer.V2fPlug( "__uiPosition", defaultValue = imath.V2f( -2, -34 ), flags = Gaffer.Plug.Flags.Default | Gaffer.Plug.Flags.Dynamic, ) )
+Gaffer.Metadata.registerValue( __children["ReadDeep"], 'description', 'Read the Cycles deep EXR for this layer and frame.' )
+Gaffer.Metadata.registerValue( __children["ReadBeauty"], 'description', 'Read the matching linear premultiplied RGBA beauty. Insert a Shuffle if its channels are named by layer.' )
+Gaffer.Metadata.registerValue( __children["FlattenDeepAlpha"], 'description', 'Composite deep opacity for comparison with beauty alpha.' )
+__children["FlattenDeepAlpha"]["in"].setInput( __children["ReadDeep"]["out"] )
+Gaffer.Metadata.registerValue( __children["MaxBeautyAndDeepAlpha"], 'description', 'Use the larger of the beauty and flattened deep alpha as the divisor.' )
+__children["MaxBeautyAndDeepAlpha"]["in"][0].setInput( __children["ReadBeauty"]["out"] )
+__children["MaxBeautyAndDeepAlpha"]["in"][1].setInput( __children["FlattenDeepAlpha"]["out"] )
+__children["MaxBeautyAndDeepAlpha"]["operation"].setValue( 13 )
+Gaffer.Metadata.registerValue( __children["GuardBeautyAlpha"], 'description', 'Replace only the colour source alpha. Keep its premultiplied RGB.' )
+__children["GuardBeautyAlpha"]["in"][0].setInput( __children["ReadBeauty"]["out"] )
+__children["GuardBeautyAlpha"]["in"][1].setInput( __children["MaxBeautyAndDeepAlpha"]["out"] )
+__children["GuardBeautyAlpha"]["channels"].setValue( 'A' )
+Gaffer.Metadata.registerValue( __children["GuardedDeepRecolor"], 'description', 'Recolour using the guarded divisor. Keep original deep sample alpha and depth.' )
+__children["GuardedDeepRecolor"]["in"].setInput( __children["ReadDeep"]["out"] )
+__children["GuardedDeepRecolor"]["colorSource"].setInput( __children["GuardBeautyAlpha"]["out"] )
+Gaffer.Metadata.registerValue( __children["Preview"], 'description', 'View only. Use GuardedDeepRecolor as the deep output.' )
+__children["Preview"]["in"].setInput( __children["GuardedDeepRecolor"]["out"] )
+
+
+del __children

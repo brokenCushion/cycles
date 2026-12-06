@@ -1,101 +1,59 @@
 # Try Cycles Deep
 
-The quickest first check is to [download an accepted deep EXR](https://github.com/brokenCushion/cycles/releases/tag/deep-output-evidence-2026-10-10)
-and inspect it in Gaffer. To render your own, use our custom Blender build.
+To inspect an existing render, download `landscape-deep-64.exr` and its checksum,
+then skip to step 4. The smaller file contains the same channels as the
+all-samples version. [Sample deep EXRs](https://github.com/brokenCushion/cycles/releases/tag/deep-output-evidence-2026-10-10)
 
-## 1. Download Blender
+## 1. Get Blender
 
-Download the Windows x64 ZIP from the [Blender release](https://github.com/brokenCushion/cycles/releases/tag/cycles-deep-blender-2026-10-17).
-Verify it against the release's `SHA256SUMS.txt`, then extract the **whole folder**
-and launch `blender.exe`. Keep its DLLs, Python and kernels beside it.
-The source archive, build pins and license notices accompany the download.
+Download `cycles-deep-blender-5.3-alpha-windows-x64.zip`, verify the release's
+`SHA256SUMS.txt`, and extract the whole ZIP. Launch its `blender.exe` with the
+bundled DLLs, Python and kernels in place. [Windows download and checksums](https://github.com/brokenCushion/cycles/releases/tag/cycles-deep-blender-2026-10-17)
 
-This Blender 5.3 alpha package includes the View Layer UI update. Its CPU and
-OptiX smoke outputs match the qualified UI-change results byte-for-byte.
-It was qualified on Windows with an RTX 3080. CUDA kernels target `sm_86`;
-other CUDA architectures and other operating systems are not qualified by this
-package. See the [support matrix](SUPPORT.md) before choosing a backend.
+The published package was checked on Windows x64 with an RTX 3080 and targets
+NVIDIA `sm_86` for CUDA. The repository guide also covers newer controls available
+when you build from source. [Support matrix](SUPPORT.md) · [Build instructions](../../BUILDING.md)
 
-## 2. Find the settings
+## 2. Set up a small scene
 
-Set the render engine to **Cycles**: the Deep panel appears only for Cycles.
-In builds containing the second UI revision, open **View Layer > Passes > Deep**,
-directly below Cryptomatte, and enable **Deep Alpha** inside the panel.
-**Deep Color** is a disabled placeholder (not implemented). **Deep ID** requires
-Deep Alpha and a non-zero Deep Transmittance Error; strict (`0`) disables the
-control. The remaining settings are greyed out while Deep Alpha is off and are
-shared by all view layers. Only one layer can enable Deep Alpha; other layers may render
-normally. Deep in interactive (F12) renders is experimental; **background renders
-(`blender -b`) are the qualified path**. F12 uses the same Deep output driver
-and path rules.
+1. Open a copy of a simple scene with a camera. Choose **Cycles**, one device,
+   and one view layer for this first render.
+2. In **View Layer > Passes > Deep**, turn on **Deep Alpha**. Keep the scene small
+   and start with a few render samples.
+3. Set the regular output path to a new directory and choose RGBA OpenEXR for
+   the beauty. Leave **Output Properties > Output > Deep > Path Override** blank to save the deep
+   EXR beside it.
 
-**Output > Output > Deep** offers an optional path override. Leave it blank to
-write beside the beauty frame using `.deep.exr`; Blender handles `//`, `####`
-and frame numbers. Diagnostic samples CSV is off by default in both background
-and F12 renders and has no control in the revised panel. Python can enable it with
-`bpy.context.scene.cycles.deep_write_diagnostics = True`.
-The validation helper below does this explicitly.
-The [UI verification report](https://github.com/brokenCushion/cycles/blob/archive/pre-release-2026-11/builds/validation/blender-deep-ui/README.md)
-records the small F12 cancellation/repeat/animation checks and remaining limits.
+The current source supports separate deep outputs per layer. See the Blender
+guide for path templates, volumes, and sample caps. [Blender settings](BLENDER.md)
 
-The October 17 package linked above uses the first UI revision: enable Deep in
-the panel header, with the CSV checkbox visible under Diagnostics. The second
-revision described here is pending a new release. The October 11 package uses
-**Render Properties > Film > Deep Visibility**; the helper supports it as well.
+## 3. Render one frame
 
-- **Deep Samples:** `0` captures all accepted camera samples; `64` takes the first
-  64 per pixel, or fewer if adaptive sampling stops earlier. This caps camera
-  samples, not depth layers, and does not reduce beauty sampling.
-- **Deep ID:** identifies objects through overlapping layers; requires non-strict error.
-- **Error:** `1e-3` controls visibility-curve approximation. It does not bound the
-  sampling difference between capped and uncapped output.
-- **Memory:** bounds deep working storage; large captures can spill to disk.
-
-Deep files contain **Z, ZBack, A and optional UINT id**. Beauty colour is a separate
-file; deep RGB is future work. [Full settings and limits](BLENDER.md#host-contract-and-limits).
-
-## 3. Render a small example
-
-Clone the repository and run this PowerShell example from its root, replacing
-the executable, scene and output paths. Start with a small resolution before
-attempting a full frame. The output directory should be new for each comparison.
+Save the scene copy and run a background render. Substitute your executable
+and scene paths.
 
 ```powershell
-git clone https://github.com/brokenCushion/cycles.git
-cd cycles
-& "D:/Tools/cycles-deep-blender/blender.exe" --factory-startup --background --disable-autoexec "D:/Scenes/landscape.blend" --python-exit-code 1 --python tools/deep/render_blender_deep_scene.py -- --output "D:/Renders/deep-example" --device OPTIX --samples 64 --percentage 5 --deep --deep-volume --deep-samples 64 --deep-ids --deep-error 1e-3 --deep-max-events 8192 --deep-memory-mb 8192
+& 'D:/Tools/cycles-deep-blender/blender.exe' --background 'D:/Scenes/deep-test.blend' --render-frame 1
 ```
 
-The helper writes `beauty.exr` and `scene.deep.exr` without saving your source
-scene. It disables compositing and sequencing to expose the renderer result.
-`--device CPU` selects CPU rendering. OSL deep capture is supported on CPU and
-OptiX, within the support matrix; CUDA does not support OSL.
-Remove inherited `OCIO` overrides when reproducing native Blender colour results.
+The render writes a flat beauty EXR and a `.deep.exr` with depth and opacity.
+Background rendering is the qualified path. Interactive F12 deep rendering
+is experimental.
 
-For the landscape, obtain the [original scene and cloud assets](DEVELOPMENT.md#3-reproduce-full-qualification)
-and repair their external paths. Volume capture requires a static, mono
-perspective camera without depth of field or motion blur. This short example is
-a starting command, not a reproduction of the full production qualification.
+## 4. Inspect the depth samples
 
-## 4. Inspect the deep file
+In Gaffer, connect an **ImageReader** to **DeepSlice** and then **DeepToFlat**.
+View the alpha channel, then enable and adjust the far clip to see which samples lie in
+front of the cut. Open the beauty separately to see the original colour.
+For a point-cloud view, connect the unflattened image to **DeepToPointCloud**.
+[Gaffer point-cloud adapter](../../src/deep/gaffer/README.md)
 
-In Gaffer, connect an **ImageReader** for `scene.deep.exr` to **DeepSlice**, then
-**DeepToFlat**. View the alpha channel and enable/change DeepSlice's far clip to
-see depth cuts. Load `beauty.exr` separately to view the colour render.
+In Nuke, use **DeepRead** and **DeepToImage** to inspect flattened alpha.
+[Foundry's DeepToImage reference](https://learn.foundry.com/nuke/content/reference_guide/deep_nodes/deeptoimage.html)
 
-For a 3D preview, install the [DeepToPointCloud adapter](../../src/deep/gaffer/README.md)
-and connect the **unflattened** deep image to it. Match the camera to your render;
-start with Pixel Stride `4` and Max Points `100000`. These limit the preview, not
-EXR reader memory or the data stored in the file. The preview shows depth samples,
-not a fully shaded scene.
+## 5. Recolour from beauty
 
-For exact deepID selection, use the [native UINT ID helpers](BLENDER.md#host-contract-and-limits);
-ordinary FLOAT channel conversion can lose ID precision.
-
-## Verified download, further checks
-
-The October 17 package was built from the merged source and extracted into a fresh
-directory. Every bundled runtime file was checksum-verified; startup registration,
-CPU/OptiX background renders, F12 and legacy migration passed. Both ZIPs passed CRC.
-See its release asset `package-verification.json` and
-[developer verification](DEVELOPMENT.md) for independent checks and core tests.
+Use the beauty from the same layer and frame. Deep EXRs store depth, alpha,
+and optional object IDs. The flat beauty supplies RGB. Follow the recolour
+setup for your compositor to avoid bright speckles at soft volume edges.
+[Recolour guidance](BLENDER.md)

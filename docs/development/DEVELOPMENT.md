@@ -2,8 +2,8 @@
 
 Cycles Deep captures camera visibility into bounded records, reconstructs
 transmittance on the host, and publishes deep alpha separately from native beauty.
-Start with the [project overview](../../README.md), [architecture](ARCHITECTURE.md)
-and [support matrix](SUPPORT.md). SVM means Cycles' built-in shader virtual machine;
+Start with the [project overview](../../README.md), [architecture](../deep/ARCHITECTURE.md)
+and [support matrix](../deep/SUPPORT.md). SVM means Cycles' built-in shader virtual machine;
 OSL means Open Shading Language.
 
 ## 1. Inspect the accepted output
@@ -81,9 +81,8 @@ analytic density cells and mesh topology. It needs neither Blender nor CUDA/Opti
 EXR tests additionally require OpenEXR and TBB. A full renderer build enables
 the remaining integration tests; see [building](../../BUILDING.md).
 
-This route was smoke-tested on Windows with CMake 3.31.2 and MSVC 19.44:
-3/3 passed, with 14.15 seconds of test time. It checks the source-only reference
-project, not the production renderer or a new reference baseline.
+All four source-only tests passed in the release-cleanup build on Windows.
+Use the production regression separately for renderer qualification.
 
 GitHub Actions runs these tests on Linux and Windows, plus a CPU-only standalone
 renderer build with the deep CTests and a small deep render check; see
@@ -119,7 +118,7 @@ Restore the scene's external asset paths before rendering. The accepted scene is
 a path-repaired copy; downloading these sources alone does not reproduce its
 recorded checksum or supply the golden references required for full qualification.
 
-Use the [final validation policy](VALIDATION.md) unchanged: independent oracles,
+Use the [final validation policy](DEEP_VALIDATION_POLICY.md) unchanged: independent oracles,
 same-build/backend identity, exact CPU beauty, calibrated GPU beauty and
 source/resource proofs. Cross-backend curve identity is not promised.
 

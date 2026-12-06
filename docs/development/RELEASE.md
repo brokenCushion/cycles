@@ -32,7 +32,7 @@ The upstream `.github/workflows/ci.yaml` is unchanged; it only runs when the
 
 GPU rendering, the Blender adapter and the full qualification still run
 locally; see [developer verification](DEVELOPMENT.md) and the
-[validation policy](VALIDATION.md).
+[validation policy](DEEP_VALIDATION_POLICY.md).
 
 ## Windows release of Blender with deep output
 
@@ -43,12 +43,12 @@ clang-cl, Ninja, CUDA 12.8 (cubins for `sm_86`) and OptiX 8.0 (PTX).
 All output goes under `--out`; the existing Blender checkout is only read
 (it is cloned with `git clone --shared`).
 
-The commands used for the November 2026 release, from the repository root in
+Run these commands from the repository root in
 PowerShell (the toolchain paths are this machine's; substitute your own):
 
 ```powershell
 $T = 'D:/CyclesDeepScratch/optimization-phase8a/clangcl'
-$common = @('--out', 'D:/temp/cycles_deep_bounded/releaseci',
+$common = @('--out', 'D:/temp/cycles_deep/windows-release',
   '--blender-git', 'D:/Projects/cycles_deep/builds/blender/source',
   '--libdir', 'D:/Projects/cycles_deep/lib/windows_x64',
   '--cmake', 'C:/Users/jun/Tools/CMake/cmake-3.31.2-windows-x86_64/bin/cmake.exe',
@@ -68,7 +68,7 @@ The steps:
    installed to `<out>/install-release`. Logs are in `<out>/logs`.
    A clean build takes a few hours; most of it is the CUDA and OptiX kernels.
 3. **package**: `<out>/dist/<name>.zip` with `README.txt` (from
-   `docs/deep/RELEASE_README.txt`) and `SHA256SUMS.txt`. Debug symbols (`.pdb`)
+   `docs/development/RELEASE_README.txt`) and `SHA256SUMS.txt`. Debug symbols (`.pdb`)
    and Python caches are left out, as in earlier packages.
 4. **smoke**: builds a small fixture with `tools/deep/support/make_deep_alpha_fixture.py`
    (an opaque sphere behind a half-transparent plane on a transparent film),
@@ -79,4 +79,4 @@ The steps:
    bound. Use `--smoke-devices CPU` on a machine without an NVIDIA GPU.
 
 The package is unsigned, Windows x64 only, and its CUDA kernels target `sm_86`
-(RTX 30 series). See [supported features](SUPPORT.md) for what is qualified.
+(RTX 30 series). See [supported features](../deep/SUPPORT.md) for what is qualified.

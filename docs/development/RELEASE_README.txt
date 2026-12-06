@@ -28,7 +28,7 @@ Headless example:
 
 Documentation
 -------------
-Quick start:        {docs}/QUICKSTART.md
-Blender settings:   {docs}/BLENDER.md
-Supported features: {docs}/SUPPORT.md
-How this was built: {docs}/RELEASE.md
+Quick start:        {docs}/deep/QUICKSTART.md
+Blender settings:   {docs}/deep/BLENDER.md
+Supported features: {docs}/deep/SUPPORT.md
+How this was built: {docs}/development/RELEASE.md

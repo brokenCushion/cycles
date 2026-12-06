@@ -1,148 +1,64 @@
 # Cycles Deep
 
-**Deep alpha rendering for Cycles, with surface and volume support.**
+Render depth and opacity through overlapping surfaces and volumes in Cycles.
+Export deep OpenEXR beside the beauty image for depth cuts, point-cloud review,
+and object selection.
 
-This fork adds deep OpenEXR output alongside Cycles' normal beauty image. Instead
-of one flattened alpha value per pixel, a deep file stores opacity at multiple
-depths. That lets you slice through clouds, inspect overlapping geometry, and
-select objects by ID in a compositing workflow.
+![Gaffer showing the Scanlands beauty, deep point cloud and connected review graph](docs/images/gaffer-review.png)
 
-![Gaffer showing the landscape beauty, deep point cloud and connected review graph](docs/images/gaffer-review.png)
+[Windows Blender download](https://github.com/brokenCushion/cycles/releases/tag/cycles-deep-blender-2026-10-17) · [Sample deep EXRs](https://github.com/brokenCushion/cycles/releases/tag/deep-output-evidence-2026-10-10) · [Build from source](BUILDING.md)
 
-*Beauty on the left, a deep point-cloud preview on the right, and the connected
-Gaffer review graph below. User-supplied screenshot, preserved unchanged.*
+## Try it
 
-## Why deep?
+1. Extract the deep-enabled Blender package and run its `blender.exe`.
+2. Open a copy of a simple scene and select **Cycles** and a single device.
+3. Enable **View Layer > Passes > Deep > Deep Alpha** and set a fresh output path.
+4. Render one small frame in the background to get the beauty and `.deep.exr`.
+5. Open the deep EXR in Gaffer or Nuke and inspect its alpha across depths.
 
-A flat image loses the layers behind each pixel. In full deep compositing, a
-character can sit inside separately rendered smoke, with smoke both in front of
-and behind it. Keeping depth and opacity lets compositors combine those elements
-and revise their overlap with fewer holdout re-renders.
-[Nuke's deep compositing guide](https://learn.foundry.com/nuke/16.0/content/comp_environment/deep/deep_compositing.html)
-explains this workflow.
+The [quickstart](docs/deep/QUICKSTART.md) covers the download, render command, and viewing setup.
 
-Separate character, environment and FX renders can each use sampling and ray
-settings tuned to that element. With traditional holdouts, an animation or asset
-update can force unchanged elements to be rendered again just to update their
-mattes. A full deep pipeline can resolve those overlaps in compositing and reuse
-unaffected renders. Changes to lighting, shadows or reflections may still require
-re-rendering; deep does not remove those dependencies.
+## Devices
 
-Studios use it for complex shots: Wētā managed overlapping characters in
-*Rise of the Planet of the Apes*, while Atomic Fiction layered city atmospheres
-in *Blade Runner 2049*. See [Foundry's studio examples](https://www.foundry.com/insights/film-tv/freedom-with-deep-compositing).
+| Device | Native Cycles shaders | OSL deep capture |
+| --- | --- | --- |
+| CPU | Surfaces and volumes | Qualified surface and volume shaders |
+| CUDA | Surfaces and volumes | Unsupported |
+| OptiX | Surfaces and volumes | Qualified surface and volume shaders |
 
-Cycles Deep currently supplies the **visibility side** of that workflow:
-opacity through clouds and surfaces, depth cuts, and object selection with deepID.
-**Full deep colour compositing needs deep RGB, which is future work.** Deep data
-also costs storage and processing; the sample cap and error controls make those
-costs adjustable.
+The published Windows package includes `sm_86` CUDA kernels and was tested
+on an RTX 3080. Check scene and shader requirements before rendering. [Support matrix](docs/deep/SUPPORT.md)
 
-For the history and studio workflows, read Mike Seymour's
-[The art of deep compositing](https://www.fxguide.com/fxfeatured/the-art-of-deep-compositing/)
-(fxguide, 2014), including the distinction between deep opacity and deep colour.
+## What the file contains
 
-## What it can do
+Each sample stores `Z`, `ZBack`, and alpha `A`, with an optional UINT object ID.
+Beauty RGB is rendered separately. Deep RGB is future work. Recolouring can use
+flat beauty RGB for review, while colour contributions at individual depths
+remain unavailable. Shader-evaluated volumes use a stated stepping error
+estimate and can miss detail narrower than the finest step. [Blender and compositing guide](docs/deep/BLENDER.md)
 
-- **Surfaces and volumes:** opaque and transparent surfaces, homogeneous volumes,
-  and native VDB density grids.
-- **deepID and holdouts:** select individual objects through a per-object UINT
-  `id` channel and an object-name manifest in the EXR. Holdouts retain their camera opacity.
-- **CPU, CUDA and OptiX:** SVM shaders on all three; OSL surface and volume shaders
-  on CPU and OptiX.
-- **Control size and cost:** choose a curve error tolerance, cap the number of deep
-  camera samples, and merge nearby surface samples belonging to the same object.
-- **Review in Gaffer:** depth cuts, flattened alpha, and a connected
-  `DeepToPointCloud` preview. Gaffer is optional for rendering.
+## Measured cost
 
-The deep channels are **Z, ZBack and A**, plus an optional UINT object `id`.
-Depth is positive axial camera distance in scene units. **Deep RGB is not included**;
-the normal beauty image is saved separately.
-
-Enable deepID with `--deep-ids` and a numeric error setting, such as
-`--deep-error 1e-3`. See [deepID usage](src/deep/README.md#deepid-and-holdouts)
-for the ID mapping and exact selection rules.
-
-## Tested on a full landscape
-
-Both production runs passed the recorded numerical and beauty checks and were
-accepted on 10 October 2026. The scene uses OptiX at **1175 × 500**, up to **1024
-adaptive beauty samples**, GPU denoising, deep object IDs and a `1e-3` curve error
-setting.
+Scanlands on OptiX at 1175 × 500, with up to 1024 adaptive beauty samples,
+GPU denoising, deep IDs, and a `1e-3` transmittance error setting.
 
 | | All deep camera samples | First 64 deep camera samples |
 | --- | ---: | ---: |
-| Render + capture | 67.91 min | 17.44 min |
+| Render and capture | 67.91 min | 17.44 min |
 | Deep export | 28.44 min | 3.01 min |
 | Total | **96.35 min** | **20.45 min** |
-| Deep EXR size | 1.99 GB | 705 MB |
-| Deep samples in file | 281.8 million | 86.1 million |
+| Deep EXR | 1.99 GB | 705 MB |
 
-`Deep Samples` in Blender's **View Layer → Passes → Deep** panel controls
-how many accepted camera rays per pixel contribute to deep capture: `0` uses all,
-and `64` uses the first 64 (or fewer if adaptive sampling stops earlier).
-The command-line equivalent is `--deep-samples N`. This does not cap depth layers.
+The cap reduces deep capture and export work. Beauty keeps its own sampling
+settings. These timings compare two deep-enabled runs of this scene.
+[Render evidence and Scanlands attribution](https://github.com/brokenCushion/cycles/blob/archive/pre-release-2026-11/docs/deep/evidence/README.md)
 
-The deep sample cap does **not** lower beauty sampling. It trades deep sampling
-quality for capture and export cost. The error tolerance controls curve
-approximation; it does not bound the sampling difference between these two runs.
+## How this was built
 
-See the [render evidence](https://github.com/brokenCushion/cycles/blob/archive/pre-release-2026-11/docs/deep/evidence/README.md) for depth-cut images,
-memory measurements, validation results, checksums and scene attribution.
-Both [production deep EXRs are available as release downloads](https://github.com/brokenCushion/cycles/releases/tag/deep-output-evidence-2026-10-10).
-The scene is **Scanlands by Piotr Krynski**, distributed under CC-BY-SA;
-scene-derived images retain those terms.
+Cycles Deep is based on [Cycles](https://www.cycles-renderer.org) and uses AI-assisted
+development. The project maintainers are responsible for the implementation,
+review, and validation. We check exact same-device render comparisons, numerical
+visibility bounds, and renderer tests on CPU and GPU. [Architecture](docs/deep/ARCHITECTURE.md) · [Validation and archived results](docs/deep/VALIDATION.md) · [Developer guides](docs/development/README.md)
 
-## Getting started
-
-This feature requires a build of this fork; it is not part of stock Blender.
-The custom build exposes deep settings in the UI; background renders are the
-recommended way to export deep EXRs, and interactive (F12) deep renders are experimental.
-Start with the [Windows Blender download and short walkthrough](docs/deep/QUICKSTART.md).
-The [documentation index](docs/deep/README.md) brings the guides together.
-For code review or independent checks, see [developer verification](docs/deep/DEVELOPMENT.md).
-
-1. [Download custom Blender](https://github.com/brokenCushion/cycles/releases/tag/cycles-deep-blender-2026-10-11), [build Cycles](BUILDING.md), or follow the
-   [Blender integration instructions](docs/deep/BLENDER.md).
-2. Read the [deep output guide](src/deep/README.md) for settings, file semantics
-   and the regression command.
-3. Use the [Gaffer node guide](src/deep/gaffer/README.md) for an interactive
-   point-cloud review.
-
-## Scope and validation
-
-The [support matrix](docs/deep/SUPPORT.md) lists qualified features and
-restrictions. Volumes currently require a static, mono perspective camera without
-depth of field or motion blur. CUDA does not support OSL. Shader-evaluated volumes
-use adaptive integration with a stated error estimate; features narrower than the
-finest evaluated step can be missed.
-
-The regression suite passed **81/81 strict**, **30/30 numeric** and **65/65 OptiX**
-identity cases, nine CTests, exact CPU beauty checks, and beauty-source/kernel
-resource checks. GPU beauty is checked using the recorded calibrated policy;
-bit-identical GPU renders are not promised.
-
-For implementation details and the final qualification rules, see the
-[architecture and design rationale](docs/deep/ARCHITECTURE.md#why-this-design) and
-[validation policy](docs/deep/VALIDATION.md).
-
-## Future development
-
-- **Deep RGB:** store colour alongside opacity and depth for deep compositing.
-  Current deep files contain alpha, depth and optional object IDs; beauty is separate.
-- **OSL shader AOVs on CPU and OptiX:** support custom colour/value render passes
-  from OSL materials. This is a [planned side project](https://github.com/brokenCushion/cycles/blob/archive/pre-release-2026-11/docs/plans/OSL_AOV.md),
-  separate from deep output. OSL surface and volume deep capture already works
-  on these backends within the support matrix.
-
-These are future directions, with no committed implementation schedule.
-
-## Upstream and license
-
-Built on [Cycles](https://www.cycles-renderer.org), Blender's path tracing renderer.
-Cycles can also be built as a standalone application or a Hydra render delegate.
-The renderer is licensed under [Apache 2.0](LICENSE); image attribution and terms
-are recorded on the [evidence page](https://github.com/brokenCushion/cycles/blob/archive/pre-release-2026-11/docs/deep/evidence/README.md).
-
-For upstream development and support channels, see
-[Cycles development](https://www.cycles-renderer.org/development/).
+The software is licensed under [Apache 2.0](LICENSE). The screenshot shows
+**Scanlands** by **Piotr Krynski**, distributed under CC BY-SA. [Scene and image terms](https://github.com/brokenCushion/cycles/blob/archive/pre-release-2026-11/docs/deep/evidence/README.md#scene-attribution-and-image-license)

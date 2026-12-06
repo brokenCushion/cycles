@@ -2,7 +2,7 @@
 #
 # Deep output checks for the deep-output branch. GitHub-hosted runners have no
 # GPU, so everything here is CPU only (CUDA, OptiX and HIP are off). GPU and
-# Blender checks stay local: see docs/deep/RELEASE.md and docs/deep/VALIDATION.md.
+# Blender checks stay local: see docs/development/RELEASE.md and docs/deep/VALIDATION.md.
 
 name: Deep
 

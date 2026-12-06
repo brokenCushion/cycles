@@ -8,7 +8,7 @@ Steps (run in order, or use "all"):
   smoke      render a small deep fixture on CPU and on GPU and compare alpha
 
 Everything is written under --out. The Blender checkout given by --blender-git
-is only read. See docs/deep/RELEASE.md for the exact commands used.
+is only read. See docs/development/RELEASE.md for the exact commands used.
 """
 import argparse
 import hashlib
@@ -23,7 +23,7 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
 BLENDER_PIN = '749518deb2f0735a22361a07488b35f7ea5c2fdf'
-DOCS = 'https://github.com/brokenCushion/cycles/blob/deep-output/docs/deep'
+DOCS = 'https://github.com/brokenCushion/cycles/blob/deep-output/docs'
 ENV_DIRS = ('TEMP', 'TMP', 'TMPDIR', 'PYTHONPYCACHEPREFIX', 'CUDA_CACHE_PATH',
             'OPTIX_CACHE_PATH', 'BLENDER_USER_RESOURCES')
 
@@ -117,7 +117,7 @@ if 'package' in steps:
     if not (install / 'blender.exe').is_file() or not kernels:
         sys.exit(f'install incomplete: blender.exe or GPU kernels missing in {install}')
     dist.mkdir(parents=True, exist_ok=True)
-    readme = (REPO / 'docs/deep/RELEASE_README.txt').read_text(encoding='utf-8').format(
+    readme = (REPO / 'docs/development/RELEASE_README.txt').read_text(encoding='utf-8').format(
         commit=git(REPO, 'rev-parse', 'HEAD'), blender=BLENDER_PIN, arch=args.cuda_arch, docs=DOCS,
         kernels=', '.join(kernels))
     target = dist / f'{args.name}.zip'
